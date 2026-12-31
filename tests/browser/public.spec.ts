@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 const origin = 'https://familyos.formen.cc';
@@ -80,11 +81,13 @@ test('filters the guide hub and serves the original fictional sample and branded
 
   const download = page.waitForEvent('download');
   await page.getByRole('link', { name: /Download fictional sample/ }).click();
-  expect((await download).suggestedFilename()).toBe('harborwick.ged');
+  const downloaded = await download;
+  expect(downloaded.suggestedFilename()).toBe('harborwick.ged');
+  const source = await readFile(new URL('../../src/demo/harborwick.ged', import.meta.url));
   const sample = await request.get('/samples/harborwick.ged');
-  const data = await sample.text();
-  expect(data).toMatch(/^0 HEAD/);
-  expect(data.match(/^0 @I\d+@ INDI/gm)).toHaveLength(64);
+  expect(sample.ok()).toBe(true);
+  expect(await sample.body()).toEqual(source);
+  expect(await readFile(await downloaded.path())).toEqual(source);
 
   const images = await page.evaluate(async () => Promise.all(
     ['/familyos-social.png', '/apple-touch-icon.png', '/favicon.svg'].map(async url => {
