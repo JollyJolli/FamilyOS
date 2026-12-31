@@ -1,0 +1,60 @@
+# Dependencies, caches and build output
+node_modules/
+dist/
+.astro/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Test output
+playwright-report/
+playwright/.cache/
+playwright/.auth/
+test-results/
+blob-report/
+
+# Local workspace files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.codex/
+*.local
+*.local.*
+*.log
+*.tmp
+*.bak
+/local/
+/tmp/
+/exports/
+
+# Environment and credentials
+.env
+.env.*
+.envrc
+.npmrc
+.pnpmrc
+.aws/
+.ssh/
+credentials.json
+secrets.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
+# Personal genealogy files. Allowlist reviewed synthetic fixtures individually.
+*.[gG][eE][dD]
+*.[gG][eE][dD][cC][oO][mM]
+*.[gG][dD][zZ]
+*.[gG][eE][dD][zZ][iI][pP]
+*.[gG][eE][dD].*
+*.[gG][eE][dD][cC][oO][mM].*
+*.[gG][rR][aA][mM][pP][sS]
+*.[gG][pP][kK][gG]
+*.[gG][wW][bB]
+*.[fF][tT][mM]
+*.[fF][tT][mM][bB]
+*.[pP][aA][fF]
+!/src/demo/harborwick.ged
