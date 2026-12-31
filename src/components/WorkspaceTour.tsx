@@ -44,7 +44,9 @@ export function WorkspaceTour({ step, move, close }: { step: number; move: (step
       const above = top - gap - height >= 9;
       const side = !below && !above && left >= width + gap;
       const x = side ? left - width - gap : Math.max(9, Math.min(left, frame.width - width - 12));
-      const y = below ? bottom + gap : above ? top - height - gap : side ? Math.max(9, Math.min(top, frame.height - height - 9)) : frame.height - height - 12;
+      const y = item.target === 'search' ? frame.height - height - 75
+        : below ? bottom + gap : above ? top - height - gap
+        : side ? Math.min(top, frame.height - height - 9) : frame.height - height - 12;
       tip!.style.inset = Math.max(9, y) + 'px auto auto ' + x + 'px';
       Object.assign(ring!.style, {
         left: left - 3 + 'px', top: top - 3 + 'px', width: anchor.width + 6 + 'px', height: anchor.height + 6 + 'px',

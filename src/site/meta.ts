@@ -40,8 +40,17 @@ export function applyViewerMeta(meta: PageMeta, site: string) {
     document.head.querySelector('meta' + selector)?.setAttribute('content', content);
   }
   document.head.querySelector('link[rel="canonical"]')?.setAttribute('href', url);
-  const schema = document.querySelector<HTMLScriptElement>('#page-structured-data');
-  if (schema) schema.textContent = meta.noindex ? '' : JSON.stringify(viewerSchema(site));
+  let schema = document.querySelector<HTMLScriptElement>('#page-structured-data');
+  if (meta.noindex) schema?.remove();
+  else {
+    if (!schema) {
+      schema = document.createElement('script');
+      schema.type = 'application/ld+json';
+      schema.id = 'page-structured-data';
+      document.head.append(schema);
+    }
+    schema.textContent = JSON.stringify(viewerSchema(site));
+  }
 }
 
 export function viewerSchema(site: string | URL) {

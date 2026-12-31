@@ -7,6 +7,7 @@ import { createSearch, indexFamilies, relatives } from '../genealogy/relationshi
 import { navigateTree, startNavigation } from '../ui/navigation';
 import { copy, countLabel } from '../ui/strings';
 import { appMeta, applyViewerMeta, homeMeta } from '../site/meta';
+import { loadFictionalDemo, loadImporter } from '../site/viewer-loader';
 import { Brand } from './Brand';
 import { Landing } from './Landing';
 import { PersonSearch } from './PersonSearch';
@@ -48,7 +49,11 @@ export function FamilyOS({ initialPage, preview, site }: { initialPage: Page; pr
   } : undefined, [personId, familyIndex]);
   const diagnostics = file ? [...file.graph.diagnostics, ...(layout?.cyclic ? [copy.cycle] : [])] : [];
 
-  const openPicker = () => picker.current?.click();
+  const openPicker = () => {
+    picker.current?.click();
+    // Fetch the parser while the user chooses a file. Import handles a retry if this preload fails.
+    void loadImporter().catch(() => {});
+  };
   const select = (id: string) => dispatch({ type: 'go', to: { kind: 'person', id } });
   const closeProfile = () => dispatch({ type: 'close' });
   const focusFamily = () => { if (personId) dispatch({ type: 'go', to: { kind: 'family', id: personId } }); };
@@ -71,9 +76,10 @@ export function FamilyOS({ initialPage, preview, site }: { initialPage: Page; pr
   async function loadDemo(attempt: number, id?: string, takeTour = false) {
     setBusy(true);
     try {
-      const { demoTree } = await import('../site/demo');
+      const { demoTree } = await loadFictionalDemo();
       if (attempt !== fileVersion.current) return;
-      const demo = demoTree();
+      const demo = await demoTree();
+      if (attempt !== fileVersion.current) return;
       setFile({ name: copy.demoFile, graph: demo, key: attempt, demo: true });
       if (id && demo.people.has(id)) select(id);
       if (takeTour) setTour(0);
@@ -100,7 +106,7 @@ export function FamilyOS({ initialPage, preview, site }: { initialPage: Page; pr
     }
     setBusy(true);
     try {
-      const [buffer, { decodeGedcom, importGedcom }] = await Promise.all([local.arrayBuffer(), import('../genealogy/import')]);
+      const [buffer, { decodeGedcom, importGedcom }] = await Promise.all([local.arrayBuffer(), loadImporter()]);
       if (attempt !== fileVersion.current) return;
       const graph = importGedcom(decodeGedcom(buffer));
       setFile({ name: local.name, graph, key: attempt });

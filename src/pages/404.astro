@@ -1,0 +1,17 @@
+---
+import PublicPage from '../components/PublicPage.astro';
+---
+<PublicPage path="/404" title="Page not found · FamilyOS" description="This branch leads to a missing page. Return to FamilyOS or find help in the GEDCOM guides." noindex>
+  <section class="public-hero not-found">
+    <div>
+      <span class="guide-label mono" data-category="Troubleshooting">404</span>
+      <h1>Wrong branch.</h1>
+      <p>We couldn’t find that page. You can head home or look for what you need in the guides.</p>
+      <div class="public-actions">
+        <a class="button primary" href="/">Back home</a>
+        <a class="button secondary" href="/guides">Browse guides</a>
+      </div>
+    </div>
+    <img src="/mascot-error.svg" width="184" height="152" alt="" />
+  </section>
+</PublicPage>

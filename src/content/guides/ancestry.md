@@ -18,6 +18,6 @@ Start in a web browser signed in to the account that owns the tree. Ancestry lim
 
 ## If the export is missing or slow
 
-Check that you are in the intended tree and signed in as its owner. If generation stalls for more than ten minutes, Ancestry advises refreshing the settings page and retrying. [Ancestry export troubleshooting](https://redir.ancestry.help/hc/en-gb/articles/53933352542867-Uploading-and-Downloading-Trees#h_01KXX97EJ1)
+Check that you are in the intended tree and signed in as its owner. If generation stalls for more than ten minutes, Ancestry advises refreshing the settings page and retrying. [Ancestry export troubleshooting](https://redir.ancestry.help/hc/en-gb/articles/53933352542867-Uploading-and-Downloading-Trees)
 
 Keep separate copies of photos and record images you need. Ancestry says exports can include references to media, while the images themselves are separate. FamilyOS does not use those references to retrieve anything. [Ancestry help on media and GEDCOM](https://redir.ancestry.help/hc/en-gb/articles/53933352542867-Uploading-and-Downloading-Trees)

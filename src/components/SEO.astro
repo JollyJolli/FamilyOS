@@ -3,10 +3,9 @@ import { siteName, socialAlt, socialPath, type PageMeta } from '../site/meta';
 
 interface Props extends PageMeta {
   schema?: object;
-  viewer?: boolean;
 }
 
-const { path, title, description, noindex, type = 'website', schema, viewer } = Astro.props;
+const { path, title, description, noindex, type = 'website', schema } = Astro.props;
 const canonical = new URL(path, Astro.site).href;
 const image = new URL(socialPath, Astro.site).href;
 const json = schema ? JSON.stringify(schema).replaceAll('<', '\\u003c') : '';
@@ -31,4 +30,4 @@ const json = schema ? JSON.stringify(schema).replaceAll('<', '\\u003c') : '';
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={image} />
 <meta name="twitter:image:alt" content={socialAlt} />
-{(schema || viewer) && <script is:inline id="page-structured-data" type="application/ld+json" set:html={json}></script>}
+{schema && <script is:inline id="page-structured-data" type="application/ld+json" set:html={json}></script>}
