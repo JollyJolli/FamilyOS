@@ -1,0 +1,21 @@
+---
+import Document from './Document.astro';
+import { PublicNav } from './PublicNav';
+import { PublicFooter } from './PublicFooter';
+import '../styles/public.css';
+import type { PageMeta } from '../site/meta';
+
+interface Props extends PageMeta {
+  schema?: object;
+  section?: 'guides';
+}
+const { section, ...head } = Astro.props;
+---
+<Document {...head}>
+  <div class="public-page">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <PublicNav open section={section} />
+    <main class="public-main shell" id="main-content" tabindex="-1"><slot /></main>
+    <PublicFooter />
+  </div>
+</Document>

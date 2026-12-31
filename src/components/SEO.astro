@@ -1,0 +1,34 @@
+---
+import { siteName, socialAlt, socialPath, type PageMeta } from '../site/meta';
+
+interface Props extends PageMeta {
+  schema?: object;
+  viewer?: boolean;
+}
+
+const { path, title, description, noindex, type = 'website', schema, viewer } = Astro.props;
+const canonical = new URL(path, Astro.site).href;
+const image = new URL(socialPath, Astro.site).href;
+const json = schema ? JSON.stringify(schema).replaceAll('<', '\\u003c') : '';
+---
+<title>{title}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={canonical} />
+<meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow'} />
+<meta property="og:site_name" content={siteName} />
+<meta property="og:type" content={type} />
+<meta property="og:locale" content="en_US" />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonical} />
+<meta property="og:image" content={image} />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={socialAlt} />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={image} />
+<meta name="twitter:image:alt" content={socialAlt} />
+{(schema || viewer) && <script is:inline id="page-structured-data" type="application/ld+json" set:html={json}></script>}

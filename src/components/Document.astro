@@ -1,18 +1,26 @@
 ---
 import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/jetbrains-mono';
+import latinFont from '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url';
 import '../styles/global.css';
-const { title } = Astro.props;
+import SEO from './SEO.astro';
+import type { PageMeta } from '../site/meta';
+
+interface Props extends PageMeta {
+  schema?: object;
+  viewer?: boolean;
+}
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Explore every branch of your family history in a private, interactive GEDCOM viewer." />
-    <meta name="theme-color" content="#09090b" />
-    <link rel="icon" type="image/svg+xml" href="/familyos.svg" />
-    <title>{title}</title>
+    <meta name="theme-color" content="#eee8ff" />
+    <link rel="preload" href={latinFont} as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <SEO {...Astro.props} />
   </head>
   <body><slot /></body>
 </html>

@@ -1,7 +1,9 @@
 ---
 import Document from '../components/Document.astro';
 import { FamilyOS } from '../components/FamilyOS';
+import { demoPreview } from '../site/demo';
+import { homeMeta, viewerSchema } from '../site/meta';
 ---
-<Document title="FamilyOS — Every family has lore">
-  <FamilyOS client:load initialPage="home" />
+<Document {...homeMeta} schema={viewerSchema(Astro.site!)} viewer>
+  <FamilyOS client:load initialPage="home" preview={demoPreview()} site={Astro.site!.origin} />
 </Document>

@@ -1,8 +1,9 @@
 import { ArrowUpRight, X } from 'lucide-react';
 import { motion } from 'motion/react';
-import { avatarIndex, displayName, initials, lifeYears, type Genealogy, type Person, type VitalEvent } from '../genealogy/model';
+import { displayName, lifeYears, type Genealogy, type Person, type VitalEvent } from '../genealogy/model';
 import { relatives, type FamilyIndex } from '../genealogy/relationships';
 import { copy } from '../ui/strings';
+import { Avatar } from './Avatar';
 
 type Props = { person: Person; data: Genealogy; index: FamilyIndex; close: () => void; onSelect: (id: string) => void };
 
@@ -19,16 +20,16 @@ export function Profile({ person, data, index, close, onSelect }: Props) {
     </div>);
   }
 
-  return <motion.aside className="profile" aria-label={copy.profile}
+  return <motion.aside className="profile" aria-label={copy.profile} data-tour="profile"
     initial={{ x: 18, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 18, opacity: 0 }}
-    transition={{ type: 'spring', duration: .29, bounce: .06 }}>
+    transition={{ type: 'spring', duration: .32, bounce: .22 }}>
     <div className="profile-bar"><span className="mono">{copy.profile}</span><button className="icon-button" aria-label={copy.closeProfile}
       title={copy.closeProfile} onClick={close}><X size={17} /></button></div>
     <div className="profile-scroll" key={person.id}>
       <div className="profile-identity">
-        <span className={'avatar avatar-' + avatarIndex(person.id)}>{initials(person)}</span>
-        <h2>{displayName(person)}</h2>
-        <p className="mono">{[lifeYears(person), person.recordId].filter(Boolean).join('  ·  ')}</p>
+        <Avatar id={person.id} />
+        <div><h2>{displayName(person)}</h2>
+          <p className="mono">{[lifeYears(person), person.recordId].filter(Boolean).join('  ·  ')}</p></div>
       </div>
       {hasEvents && <dl className="vitals">{eventRows(copy.birth, person.birth)}{eventRows(copy.death, person.death)}</dl>}
       {person.names.length > 1 && <section><h3>{copy.names}</h3><ul>{person.names.slice(1).map((name, i) => <li key={i}>{name.full}</li>)}</ul></section>}
@@ -38,7 +39,7 @@ export function Profile({ person, data, index, close, onSelect }: Props) {
           const relative = data.people.get(id);
           if (!relative) return null;
           return <li key={id + index}><button onClick={() => onSelect(id)}>
-            <span className={'avatar avatar-' + avatarIndex(relative.id)}>{initials(relative)}</span>
+            <Avatar id={relative.id} />
             <span><strong>{displayName(relative)}</strong>
               {(link?.pedigree || link?.status) && <small>{[link.pedigree, link.status].filter(Boolean).join(' · ')}</small>}
             </span><ArrowUpRight size={14} />

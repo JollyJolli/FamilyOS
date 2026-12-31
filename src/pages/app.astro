@@ -1,7 +1,9 @@
 ---
 import Document from '../components/Document.astro';
 import { FamilyOS } from '../components/FamilyOS';
+import { demoPreview } from '../site/demo';
+import { appMeta } from '../site/meta';
 ---
-<Document title="Workspace · FamilyOS">
-  <FamilyOS client:load initialPage="app" />
+<Document {...appMeta} viewer>
+  <FamilyOS client:load initialPage="app" preview={demoPreview()} site={Astro.site!.origin} />
 </Document>

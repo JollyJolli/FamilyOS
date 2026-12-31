@@ -45,7 +45,7 @@ test('opens direct, previews the fictional family, and explores a real demo prof
   await expect(page).toHaveURL(/\/app$/);
 });
 
-test('transfers a landing file in memory, renders text safely, retries and replaces data', async ({ page }) => {
+test('transfers a landing file in memory, renders text safely, retries and replaces data', async ({ page, baseURL }) => {
   const requests: string[] = [];
   const writes: string[] = [];
   const consoleMessages: string[] = [];
@@ -75,7 +75,7 @@ test('transfers a landing file in memory, renders text safely, retries and repla
   await expect(page.getByRole('heading', { name: 'Zoë Wren' })).toBeVisible();
   await expect(page.getByText(/BET 1901 AND 1904/)).toBeVisible();
   await expect(page.getByText(/<img src=/)).toBeVisible();
-  await expect(page.locator('.profile img')).toHaveCount(0);
+  await expect(page.locator('.profile .record-text img')).toHaveCount(0);
   expect(await page.evaluate(() => Reflect.get(window, 'noteRan'))).toBeUndefined();
 
   await search.fill('sol solo');
@@ -92,7 +92,7 @@ test('transfers a landing file in memory, renders text safely, retries and repla
   await search.fill('retry');
   await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'Retry Person' })).toBeVisible();
-  expect(requests.every(url => url.startsWith('http://127.0.0.1:4321/'))).toBe(true);
+  expect(requests.every(url => url.startsWith(baseURL + '/'))).toBe(true);
   expect(writes).toEqual([]);
   expect(requests.join(' ')).not.toMatch(/private-family|familyos\.invalid|try-again|Wren/);
   expect(consoleMessages.join(' ')).not.toMatch(/private-family|familyos\.invalid|try-again|Wren/);
@@ -100,9 +100,9 @@ test('transfers a landing file in memory, renders text safely, retries and repla
   expect(stored).toEqual([0, 0]);
 });
 
-test('handles a mobile viewport, touch controls, drag and drop, and reduced motion', async ({ browser }, info) => {
+test('handles a mobile viewport, touch controls, drag and drop, and reduced motion', async ({ browser, baseURL }, info) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
-    baseURL: 'http://127.0.0.1:4321' });
+    baseURL });
   const page = await context.newPage();
   try {
     await page.goto('/');
@@ -130,10 +130,51 @@ test('handles a mobile viewport, touch controls, drag and drop, and reduced moti
     await page.getByRole('button', { name: 'Close profile' }).tap();
     await page.getByRole('button', { name: 'Fit entire tree' }).tap();
     await expect(page.getByRole('complementary', { name: 'Person profile' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Previous view' }).tap();
+    await expect(page.getByRole('heading', { name: 'Sól Solo' })).toBeVisible();
     expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
   } finally {
     await context.close();
   }
+});
+
+test('navigates between people, their immediate family, and the complete tree', async ({ page }, info) => {
+  await page.goto('/app?demo');
+  const stage = page.locator('.stage');
+  await expect(stage).toHaveAttribute('data-view', 'all');
+  await expect(stage).toHaveAttribute('data-ready', 'true');
+  const minimap = page.getByRole('button', { name: 'Tree minimap' });
+  await expect(minimap).toBeVisible();
+  const initial = await stage.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  const mapBox = (await minimap.boundingBox())!;
+  await page.mouse.click(mapBox.x + mapBox.width * .78, mapBox.y + mapBox.height * .32);
+  await expect.poll(() => stage.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())).not.toBe(initial);
+
+  const search = page.getByRole('combobox');
+  await search.fill('Mara Vale');
+  await search.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Mara Vale' })).toBeVisible();
+  await page.getByRole('button', { name: 'Focus family' }).click();
+  await expect(stage).toHaveAttribute('data-view', 'family');
+  await expect(page.getByRole('heading', { name: 'Mara Vale' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lena Ortiz' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dorian Reed' })).toBeVisible();
+  await expect(page.locator('.camera-controls output')).not.toHaveText('130%');
+  await page.waitForFunction(() => Array.from(document.images)
+    .filter(img => img.classList.contains('avatar')).every(img => img.complete));
+  await page.screenshot({ path: info.outputPath('family-focus.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'Fit entire tree' }).click();
+  await expect(stage).toHaveAttribute('data-view', 'all');
+  await expect(page.getByRole('complementary', { name: 'Person profile' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Previous view' }).click();
+  await expect(stage).toHaveAttribute('data-view', 'family');
+  await page.getByRole('button', { name: 'Previous view' }).click();
+  await expect(stage).toHaveAttribute('data-view', 'person');
+  await page.getByRole('button', { name: 'Next view' }).click();
+  await expect(stage).toHaveAttribute('data-view', 'family');
+  await page.getByRole('button', { name: 'Theo Vale' }).click();
+  await expect(page.getByRole('heading', { name: 'Theo Vale' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next view' })).toBeDisabled();
 });
 
 test('benchmarks the production viewer with 1,000 people', async ({ page, browser }, info) => {
@@ -223,4 +264,20 @@ test('benchmarks the production viewer with 1,000 people', async ({ page, browse
   console.log('FamilyOS benchmark Chromium ' + browser.version(), Object.fromEntries(
     Object.entries(timing).map(([key, values]) => [key, summarize(values)]),
   ));
+});
+
+test('fits and explores a single connected 1,000-person component', async ({ page }, info) => {
+  await page.goto('/app');
+  await page.locator('astro-island:not([ssr])').waitFor({ state: 'attached' });
+  await upload(page, 'connected-1000.ged', performanceGedcom(true));
+  await expect(page.getByText('1,000 people · 349 families')).toBeVisible();
+  await expect(page.getByText('1 branch', { exact: true })).toBeVisible();
+  const stage = page.locator('.stage');
+  await expect(stage).toHaveAttribute('data-node-count', '1000');
+  await expect(stage).toHaveAttribute('data-ready', 'true');
+  await page.screenshot({ path: info.outputPath('1000-connected.png'), animations: 'disabled' });
+  await page.getByRole('combobox').fill('person 39 branch 24');
+  await page.getByRole('combobox').press('Enter');
+  await expect(page.getByRole('heading', { name: 'Person 39 Branch 24' })).toBeVisible();
+  await expect(page.locator('.camera-controls output')).toHaveText('130%');
 });

@@ -99,3 +99,29 @@ test('lays out all 1,000 people across 25 branches and imports beyond the benchm
   const larger = importGedcom(raw.replace('0 TRLR', '0 @EXTRA@ INDI\n1 NAME Extra /Person/\n0 TRLR'));
   assert.equal(layoutTree(larger).nodes.size, 1001);
 });
+
+test('keeps 1,000 connected people in a single labeled region', () => {
+  const data = importGedcom(performanceGedcom(true));
+  const layout = layoutTree(data);
+  assert.equal(layout.groups.length, 1);
+  assert.equal(layout.groups[0].count, 1000);
+  assert.ok(layout.groups[0].generations > 10);
+  assert.ok(layout.groups[0].generationRows.length > layout.groups[0].generations);
+  assert.ok(layout.bounds.w / layout.bounds.h < 2);
+  assert.equal(layout.nodes.size, 1000);
+  assert.equal(layout.cyclic, false);
+});
+
+test('places both partners beside a person with two recorded partnerships', () => {
+  const raw = readFileSync(new URL('../../src/demo/harborwick.ged', import.meta.url), 'utf8');
+  const data = importGedcom(raw);
+  const layout = layoutTree(data);
+  const mara = layout.nodes.get('@I3@')!;
+  const lena = layout.nodes.get('@I5@')!;
+  const dorian = layout.nodes.get('@I8@')!;
+  assert.equal(mara.y, lena.y);
+  assert.equal(mara.y, dorian.y);
+  assert.ok((mara.x - lena.x) * (mara.x - dorian.x) < 0);
+  assert.ok(Math.abs(mara.x - lena.x) < CARD_W + 40);
+  assert.ok(Math.abs(mara.x - dorian.x) < CARD_W + 40);
+});

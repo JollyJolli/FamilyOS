@@ -1,52 +1,66 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
-import { CircleAlert, FileText, FileUp, GitBranch, Maximize, Minimize, Network, ShieldCheck, UsersRound, X } from 'lucide-react';
-import demoText from '../demo/harborwick.ged?raw';
-import { decodeGedcom, importGedcom } from '../genealogy/import';
+import { CircleAlert, CircleHelp, FileText, FileUp, GitBranch, Maximize, Minimize, ShieldCheck, UsersRound, X } from 'lucide-react';
 import { layoutTree } from '../genealogy/layout';
-import type { Genealogy } from '../genealogy/model';
-import { createSearch, indexFamilies } from '../genealogy/relationships';
+import type { Genealogy, Person } from '../genealogy/model';
+import { createSearch, indexFamilies, relatives } from '../genealogy/relationships';
+import { navigateTree, startNavigation } from '../ui/navigation';
 import { copy, countLabel } from '../ui/strings';
+import { appMeta, applyViewerMeta, homeMeta } from '../site/meta';
 import { Brand } from './Brand';
 import { Landing } from './Landing';
 import { PersonSearch } from './PersonSearch';
 import { Profile } from './Profile';
 import { TreeCanvas } from './TreeCanvas';
+import { WorkspaceHelp } from './WorkspaceHelp';
+import { WorkspaceTour, tourSteps } from './WorkspaceTour';
 
 type Page = 'home' | 'app';
 type DocumentState = { name: string; graph: Genealogy; key: number; demo?: boolean };
-const demo = importGedcom(demoText);
+const tourPerson = '@I3@';
 
-export function FamilyOS({ initialPage }: { initialPage: Page }) {
+export function FamilyOS({ initialPage, preview, site }: { initialPage: Page; preview: Person[]; site: string }) {
   const [page, setPage] = useState(initialPage);
   const [file, setFile] = useState<DocumentState>();
-  const [selection, setSelection] = useState<{ id: string; serial: number }>();
+  const [navigation, dispatch] = useReducer(navigateTree, startNavigation);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [tour, setTour] = useState<number>();
   const picker = useRef<HTMLInputElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
+  const helpButton = useRef<HTMLButtonElement>(null);
   const fileVersion = useRef(0);
-  const serial = useRef(0);
   const dragDepth = useRef(0);
   const layout = useMemo(() => file && layoutTree(file.graph), [file]);
   const familyIndex = useMemo(() => file && indexFamilies(file.graph), [file]);
   const search = useMemo(() => file && createSearch(file.graph), [file]);
-  const selected = selection && file?.graph.people.get(selection.id);
+  const destination = navigation.history[navigation.index];
+  const personId = 'id' in destination ? destination.id : undefined;
+  const selected = personId && file?.graph.people.get(personId);
+  const highlight = useMemo(() => personId && familyIndex ? {
+    person: personId,
+    relatives: new Set(Object.values(relatives(familyIndex, personId)).flatMap(group => group.map(item => item.person))),
+  } : undefined, [personId, familyIndex]);
   const diagnostics = file ? [...file.graph.diagnostics, ...(layout?.cyclic ? [copy.cycle] : [])] : [];
 
   const openPicker = () => picker.current?.click();
-  const select = (id: string) => setSelection({ id, serial: ++serial.current });
+  const select = (id: string) => dispatch({ type: 'go', to: { kind: 'person', id } });
+  const closeProfile = () => dispatch({ type: 'close' });
+  const focusFamily = () => { if (personId) dispatch({ type: 'go', to: { kind: 'family', id: personId } }); };
 
   function clear() {
     fileVersion.current++;
     setFile(undefined);
-    setSelection(undefined);
+    dispatch({ type: 'reset' });
     setError('');
     setBusy(false);
+    setHelp(false);
+    setTour(undefined);
   }
 
   function navigate(next: Page, url: string) {
@@ -54,11 +68,26 @@ export function FamilyOS({ initialPage }: { initialPage: Page }) {
     setPage(next);
   }
 
-  function openDemo(id?: string) {
+  async function loadDemo(attempt: number, id?: string, takeTour = false) {
+    setBusy(true);
+    try {
+      const { demoTree } = await import('../site/demo');
+      if (attempt !== fileVersion.current) return;
+      const demo = demoTree();
+      setFile({ name: copy.demoFile, graph: demo, key: attempt, demo: true });
+      if (id && demo.people.has(id)) select(id);
+      if (takeTour) setTour(0);
+    } catch {
+      if (attempt === fileVersion.current) setError('The fictional demo could not be opened. Try again.');
+    } finally {
+      if (attempt === fileVersion.current) setBusy(false);
+    }
+  }
+
+  function openDemo(id?: string, takeTour = false) {
     clear();
     navigate('app', '/app?demo');
-    setFile({ name: copy.demoFile, graph: demo, key: fileVersion.current, demo: true });
-    if (id && demo.people.has(id)) select(id);
+    void loadDemo(fileVersion.current, id, takeTour);
   }
 
   async function openFile(local: File) {
@@ -71,7 +100,7 @@ export function FamilyOS({ initialPage }: { initialPage: Page }) {
     }
     setBusy(true);
     try {
-      const buffer = await local.arrayBuffer();
+      const [buffer, { decodeGedcom, importGedcom }] = await Promise.all([local.arrayBuffer(), import('../genealogy/import')]);
       if (attempt !== fileVersion.current) return;
       const graph = importGedcom(decodeGedcom(buffer));
       setFile({ name: local.name, graph, key: attempt });
@@ -88,13 +117,36 @@ export function FamilyOS({ initialPage }: { initialPage: Page }) {
     if (location.search) history.replaceState(null, '', '/app');
   }
 
+  function dismissHelp() {
+    setHelp(false);
+    requestAnimationFrame(() => helpButton.current?.focus());
+  }
+
+  function endTour() {
+    setTour(undefined);
+    requestAnimationFrame(() => helpButton.current?.focus());
+  }
+
+  function moveTour(step: number) {
+    if (!file?.demo || !tourSteps[step]) return;
+    const target = tourSteps[step].target;
+    if ((target === 'profile' || target === 'family') && (!personId || navigation.profileClosed)) select(personId ?? tourPerson);
+    if (target === 'history' && destination.kind !== 'family') {
+      dispatch({ type: 'go', to: { kind: 'family', id: personId ?? tourPerson } });
+    }
+    setTour(step);
+  }
+
   useEffect(() => {
     function route() {
       const onApp = /^\/app\/?$/.test(location.pathname);
       clear();
       setPage(onApp ? 'app' : 'home');
-      if (onApp && new URLSearchParams(location.search).has('demo')) {
-        setFile({ name: copy.demoFile, graph: demo, key: fileVersion.current, demo: true });
+      const params = new URLSearchParams(location.search);
+      if (onApp && params.has('demo')) {
+        const takeTour = params.has('tour');
+        if (takeTour) history.replaceState(null, '', '/app?demo');
+        void loadDemo(fileVersion.current, undefined, takeTour);
       }
     }
     route();
@@ -109,8 +161,8 @@ export function FamilyOS({ initialPage }: { initialPage: Page }) {
   }, []);
 
   useEffect(() => {
-    document.title = page === 'app' ? 'Workspace · FamilyOS' : 'FamilyOS — Every family has lore';
-  }, [page]);
+    applyViewerMeta(page === 'app' ? appMeta : homeMeta, site);
+  }, [page, site]);
 
   async function toggleFullscreen() {
     try {
@@ -143,7 +195,10 @@ export function FamilyOS({ initialPage }: { initialPage: Page }) {
         && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault(); searchField.current?.focus();
       }
-      if (event.key === 'Escape' && selected) setSelection(undefined);
+      if (event.key === 'Escape' && !help) {
+        if (tour !== undefined) endTour();
+        else if (selected) closeProfile();
+      }
     }}>
       <input className="sr-only" tabIndex={-1} aria-label={copy.pick} type="file" accept=".ged,.gedcom" ref={picker}
         onChange={event => {
@@ -152,8 +207,9 @@ export function FamilyOS({ initialPage }: { initialPage: Page }) {
           if (local) void openFile(local);
         }} />
       {page === 'home'
-        ? <Landing demo={demo} dragging={dragging} open={openPicker} onDemo={openDemo} />
+        ? <Landing preview={preview} dragging={dragging} open={openPicker} onDemo={openDemo} />
         : <div className="workspace" ref={workspace}>
+          <a className="skip-link" href="#workspace-main">Skip to workspace</a>
           <header className="workspace-toolbar">
             <Brand small onHome={() => { clear(); navigate('home', '/'); }} />
             <div className="file-summary">
@@ -162,10 +218,12 @@ export function FamilyOS({ initialPage }: { initialPage: Page }) {
                 {countLabel(file.graph.people.size, 'person', 'people')} <b>·</b> {countLabel(file.graph.families.length, 'family', 'families')}
               </p>}
             </div>
-            <div className="workspace-search">{file && search && <PersonSearch key={file.key} search={search} onSelect={select} input={searchField} />}</div>
+            <div className="workspace-search" data-tour="search">{file && search && <PersonSearch key={file.key} search={search} onSelect={select} input={searchField} />}</div>
             <div className="toolbar-actions">
               <button className="button tool-open" onClick={openPicker} aria-label={file ? copy.openAnother : copy.open}
                 title={file ? copy.openAnother : copy.open}><FileUp size={16} /><span>{copy.openFile}</span></button>
+              <button className="icon-button help-trigger" ref={helpButton} title="Help" aria-label="Help" aria-haspopup="dialog"
+                onClick={() => { setTour(undefined); setHelp(true); }}><CircleHelp size={17} /></button>
               {canFullscreen && <button className="icon-button" title={fullscreen ? copy.exitFullscreen : copy.fullscreen}
                 aria-label={fullscreen ? copy.exitFullscreen : copy.fullscreen} onClick={() => void toggleFullscreen()}>
                 {fullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
@@ -174,16 +232,20 @@ export function FamilyOS({ initialPage }: { initialPage: Page }) {
             </div>
           </header>
 
-          {file && layout && familyIndex ? <main className="workspace-main">
-            <TreeCanvas key={file.key} layout={layout} selection={selection} onSelect={select} />
-            <AnimatePresence key={file.key}>{selected && <Profile person={selected} data={file.graph} index={familyIndex}
-              close={() => setSelection(undefined)} onSelect={select} />}</AnimatePresence>
-          </main> : <main className="workspace-main empty-stage">
+          {file && layout && familyIndex ? <main className="workspace-main" id="workspace-main" tabIndex={-1}>
+            <TreeCanvas key={file.key} layout={layout} destination={destination} revision={navigation.revision}
+              highlight={highlight} onSelect={select} onFamily={focusFamily} onFit={() => dispatch({ type: 'go', to: { kind: 'all' } })}
+              canBack={navigation.index > 0} canForward={navigation.index < navigation.history.length - 1}
+              goBack={() => dispatch({ type: 'back' })} goForward={() => dispatch({ type: 'forward' })} />
+            <AnimatePresence key={file.key}>{selected && !navigation.profileClosed && <Profile person={selected}
+              data={file.graph} index={familyIndex} close={closeProfile} onSelect={select} />}</AnimatePresence>
+          </main> : <main className="workspace-main empty-stage" id="workspace-main" tabIndex={-1}>
             <div className="import-card">
-              <span className="import-icon"><Network size={29} strokeWidth={1.55} /></span>
+              <img className="import-icon" src={error ? '/mascot-error.svg' : '/mascot-empty.svg'} alt="" width="104" height="86" />
               <h1>{busy ? copy.opening : copy.empty}</h1>
               <p>{copy.emptyDetail}</p>
               {error && <p role="alert" className="import-error"><CircleAlert size={17} />{error}</p>}
+              {error && <a className="import-guide" href="/guides/troubleshooting">Troubleshoot this file</a>}
               <div className="import-actions">
                 <button className="button primary" onClick={openPicker}><FileUp size={17} />{copy.open}</button>
                 <button className="button secondary" onClick={() => openDemo()}>{copy.demo}</button>
@@ -203,6 +265,15 @@ export function FamilyOS({ initialPage }: { initialPage: Page }) {
             {file && error && <span role="alert">{error}</span>}
             {file && <span className="input-hint">{copy.controls}</span>}
           </footer>
+          {help && <WorkspaceHelp demo={Boolean(file?.demo)} personalFile={Boolean(file && !file.demo)}
+            close={dismissHelp} start={() => {
+              if (file?.demo) {
+                setHelp(false);
+                dispatch({ type: 'go', to: { kind: 'all' } });
+                setTour(0);
+              } else openDemo(undefined, true);
+            }} />}
+          {file?.demo && tour !== undefined && <WorkspaceTour step={tour} move={moveTour} close={endTour} />}
         </div>}
       {dragging && <div className="drop-overlay" aria-hidden="true"><div><FileUp size={38} />{copy.drop}</div></div>}
     </div>

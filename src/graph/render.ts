@@ -1,5 +1,5 @@
-import { CARD_H, CARD_W, type Rect, type TreeLayout } from '../genealogy/layout';
-import { avatarColors } from '../ui/palette';
+import { CARD_H, CARD_W, GENERATION_STEP, GROUP_HEADER, type Rect, type TreeLayout } from '../genealogy/layout';
+import { branchColors, cream, ink, lime, purple } from '../ui/palette';
 
 export type CameraTransform = { x: number; y: number; k: number };
 
@@ -11,8 +11,8 @@ export function hitPerson(layout: TreeLayout, camera: CameraTransform, x: number
 }
 
 function inside(rect: Rect, view: Rect) {
-  return rect.x < view.x + view.w && rect.y < view.y + view.h
-    && rect.x + rect.w > view.x && rect.y + rect.h > view.y;
+  return rect.x <= view.x + view.w && rect.y <= view.y + view.h
+    && rect.x + rect.w >= view.x && rect.y + rect.h >= view.y;
 }
 
 function trimLabel(context: CanvasRenderingContext2D, label: string, width: number) {
@@ -31,93 +31,182 @@ function cardLabel(context: CanvasRenderingContext2D, name: string, width: numbe
   if (context.measureText(name).width <= width) return [name];
   const words = name.split(/\s+/);
   let first = words.shift() ?? '';
-  while (words.length > 1 && context.measureText(first + ' ' + words[0]).width <= width) {
-    first += ' ' + words.shift();
-  }
-  if (!words.length) return [trimLabel(context, first, width)];
-  return [trimLabel(context, first, width), trimLabel(context, words.join(' '), width)];
+  while (words.length > 1 && context.measureText(first + ' ' + words[0]).width <= width) first += ' ' + words.shift();
+  return words.length ? [trimLabel(context, first, width), trimLabel(context, words.join(' '), width)]
+    : [trimLabel(context, first, width)];
 }
 
-export function paintTree(context: CanvasRenderingContext2D, layout: TreeLayout, t: CameraTransform,
-  width: number, height: number, dpr: number, selected?: string, hovered?: string) {
-  context.setTransform(dpr, 0, 0, dpr, 0, 0);
-  context.clearRect(0, 0, width, height);
-  context.translate(t.x, t.y);
-  context.scale(t.k, t.k);
-  const view = { x: -t.x / t.k, y: -t.y / t.k, w: width / t.k, h: height / t.k };
-  const detail = t.k >= 0.62;
-  const label = t.k >= 0.36;
-  const line = Math.max(1, 1 / t.k);
+function rounded(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, color: string) {
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.fillStyle = color;
+  c.fill();
+}
 
-  context.lineWidth = line;
-  for (const group of layout.groups) {
-    if (!inside(group, view)) continue;
-    context.beginPath();
-    context.roundRect(group.x, group.y, group.w, group.h, 14);
-    context.fillStyle = '#141416';
-    context.fill();
-    context.strokeStyle = '#2d2d31';
-    context.stroke();
-  }
+export type Highlight = { person: string; relatives: ReadonlySet<string> };
 
+type Stroke = { path: Path2D; color: string; width: number; dashed: boolean };
+
+function drawEdges(c: CanvasRenderingContext2D, layout: TreeLayout, view: Rect, scale: number, line: number, person?: string) {
+  const batches = new Map<string, Stroke>();
+  const markers = new Map<string, Path2D>();
   for (const edge of layout.edges) {
     if (!inside(edge.bounds, view)) continue;
-    const active = selected !== undefined && edge.ids.includes(selected);
-    context.beginPath();
-    context.strokeStyle = active ? '#c1ff00' : edge.kind === 'partner' ? '#8f78b3' : '#636369';
-    context.lineWidth = active ? line * 1.4 : line;
-    context.setLineDash(edge.qualified ? [6 / t.k, 4 / t.k] : []);
-    context.lineJoin = 'round';
-    context.moveTo(edge.points[0].x, edge.points[0].y);
-    for (const point of edge.points.slice(1)) context.lineTo(point.x, point.y);
-    context.stroke();
+    const active = person !== undefined && edge.ids.includes(person);
+    const partner = edge.kind === 'partner';
+    const group = (layout.nodes.get(edge.ids[0])?.group ?? 0) % branchColors.length;
+    const key = (active ? 'active' : partner ? 'partner' + group : 'child') + (edge.qualified ? '-dashed' : '');
+    let batch = batches.get(key);
+    if (!batch) {
+      batch = { path: new Path2D(), color: active ? purple : partner ? branchColors[group].line : '#554c66',
+        width: active ? line * 2.1 : partner ? line * 1.6 : line, dashed: edge.qualified };
+      batches.set(key, batch);
+    }
+    const [a, b] = edge.points;
+    batch.path.moveTo(a.x, a.y);
+    for (let i = 1; i < edge.points.length; i++) batch.path.lineTo(edge.points[i].x, edge.points[i].y);
+    if (partner && scale >= .34 && edge.points.length === 2) {
+      const dots = markers.get(batch.color) ?? new Path2D();
+      const x = (a.x + b.x) / 2;
+      dots.moveTo(x - 4, a.y);
+      dots.lineTo(x, a.y - 4);
+      dots.lineTo(x + 4, a.y);
+      dots.lineTo(x, a.y + 4);
+      dots.closePath();
+      markers.set(batch.color, dots);
+    }
   }
-  context.setLineDash([]);
-  context.textBaseline = 'middle';
+  c.lineJoin = 'round';
+  for (const batch of batches.values()) {
+    c.strokeStyle = batch.color;
+    c.lineWidth = batch.width;
+    c.setLineDash(batch.dashed ? [5 / scale, 4 / scale] : []);
+    c.stroke(batch.path);
+  }
+  c.setLineDash([]);
+  for (const [color, path] of markers) {
+    c.fillStyle = cream;
+    c.fill(path);
+    c.strokeStyle = color;
+    c.lineWidth = line;
+    c.stroke(path);
+  }
+}
+
+function drawOverview(c: CanvasRenderingContext2D, layout: TreeLayout, view: Rect, scale: number,
+  highlight?: Highlight, hovered?: string) {
+  const batches = new Map<string, Path2D>();
+  function add(color: string, x: number, y: number, w: number, h: number) {
+    let path = batches.get(color);
+    if (!path) { path = new Path2D(); batches.set(color, path); }
+    path.rect(x, y, w, h);
+  }
+  const inset = 1.3 / scale;
+  for (const node of layout.nodes.values()) {
+    if (!inside({ ...node, w: CARD_W, h: CARD_H }, view)) continue;
+    const color = branchColors[node.group % branchColors.length];
+    add(node.id === highlight?.person ? lime : highlight?.relatives.has(node.id) ? purple : color.line,
+      node.x, node.y, CARD_W, CARD_H);
+  }
+  if (scale >= .09) for (const node of layout.nodes.values()) {
+    if (!inside({ ...node, w: CARD_W, h: CARD_H }, view)) continue;
+    const color = branchColors[node.group % branchColors.length];
+    if (node.id !== highlight?.person && !highlight?.relatives.has(node.id)) {
+      add(node.id === hovered ? cream : color.color, node.x + inset, node.y + inset, CARD_W - inset * 2, CARD_H - inset * 2);
+    }
+  }
+  for (const [color, path] of batches) { c.fillStyle = color; c.fill(path); }
+}
+
+export function paintTree(c: CanvasRenderingContext2D, layout: TreeLayout, t: CameraTransform,
+  width: number, height: number, dpr: number, highlight: Highlight | undefined, hovered: string | undefined,
+  avatar: (id: string) => HTMLImageElement | undefined) {
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, width, height);
+  c.translate(t.x, t.y);
+  c.scale(t.k, t.k);
+  const view = { x: -t.x / t.k, y: -t.y / t.k, w: width / t.k, h: height / t.k };
+  const detail = t.k >= .59;
+  const label = t.k >= .33;
+  const line = Math.max(1.3, .85 / t.k);
+  c.textBaseline = 'middle';
+
+  for (const [index, group] of layout.groups.entries()) {
+    if (!inside(group, view)) continue;
+    const color = branchColors[index % branchColors.length];
+    rounded(c, group.x, group.y, group.w, group.h, 17, color.paper);
+    c.strokeStyle = color.line;
+    c.lineWidth = line;
+    c.stroke();
+    if (t.k < .10 && layout.groups.length > 7) continue;
+    const badgeSize = Math.max(16, 10 / t.k);
+    c.font = '700 ' + badgeSize + 'px "Space Grotesk Variable", sans-serif';
+    const badgeX = Math.max(group.x + 5, view.x + 10 / t.k);
+    const badgeY = group.y + 5;
+    const available = Math.min(group.x + group.w, view.x + view.w) - badgeX - 10 / t.k;
+    if (available > 48 / t.k && badgeY >= view.y) {
+      const title = trimLabel(c, group.label + ' · ' + group.count, available - 24);
+      const badgeWidth = c.measureText(title).width + 24;
+      rounded(c, badgeX, badgeY, badgeWidth, badgeSize + 13, 7, color.color);
+      c.strokeStyle = ink;
+      c.stroke();
+      c.fillStyle = ink;
+      c.fillText(title, badgeX + 12, badgeY + 6 + badgeSize / 2);
+    }
+    if (t.k < .47 || group.generations < 2) continue;
+    for (let row = 0; row < group.generationRows.length; row++) {
+      const top = group.y + GROUP_HEADER + row * GENERATION_STEP;
+      if (top + CARD_H < view.y || top > view.y + view.h) continue;
+      c.font = '700 11px "JetBrains Mono Variable", monospace';
+      c.fillStyle = color.line;
+      c.fillText('G' + (group.generationRows[row] + 1), group.x + 10, top + CARD_H / 2, 27);
+    }
+  }
+
+  drawEdges(c, layout, view, t.k, line, highlight?.person);
+  if (!label) {
+    drawOverview(c, layout, view, t.k, highlight, hovered);
+    return;
+  }
 
   for (const node of layout.nodes.values()) {
     const { x, y } = node;
     if (!inside({ x, y, w: CARD_W, h: CARD_H }, view)) continue;
-    const active = node.id === selected;
+    const active = node.id === highlight?.person;
+    const relative = highlight?.relatives.has(node.id);
     const hot = node.id === hovered;
-    const [background, foreground] = avatarColors[node.color];
-    if (!label) {
-      const minSize = Math.min(20, 1.5 / t.k);
-      context.fillStyle = active ? '#c1ff00' : hot ? '#fafafa' : foreground;
-      context.fillRect(x, y, Math.max(CARD_W, minSize), Math.max(CARD_H, minSize));
-      continue;
+    const color = branchColors[node.group % branchColors.length];
+    if (detail) rounded(c, x + 3, y + 4, CARD_W, CARD_H, 12, ink);
+    rounded(c, x, y, CARD_W, CARD_H, 12, active ? lime : relative ? color.color : hot ? color.paper : cream);
+    c.strokeStyle = active || relative ? purple : ink;
+    c.lineWidth = active || relative ? 3.4 : 2.5;
+    c.stroke();
+    if (!detail && !active && !relative) {
+      rounded(c, x + 10, y + 32, 8, 24, 3, color.color);
     }
-
-    context.beginPath();
-    context.roundRect(x, y, CARD_W, CARD_H, 9);
-    context.fillStyle = active ? '#242c15' : '#222226';
-    context.fill();
-    context.strokeStyle = active ? '#c1ff00' : hot ? '#aaaab0' : '#414148';
-    context.lineWidth = active ? line * 1.6 : line;
-    context.stroke();
-
-    const offset = detail ? 62 : 13;
+    const offset = detail ? 70 : 26;
     if (detail) {
-      context.fillStyle = background;
-      context.beginPath();
-      context.roundRect(x + 12, y + 19, 40, 40, 9);
-      context.fill();
-      context.fillStyle = foreground;
-      context.font = 'bold 15px "JetBrains Mono Variable", monospace';
-      context.textAlign = 'center';
-      context.fillText(node.initials, x + 32, y + 40, 32);
-      context.textAlign = 'left';
+      const image = avatar(node.id);
+      if (image) {
+        if (hot) {
+          c.save();
+          c.translate(x + 35, y + 44);
+          c.rotate(-.08);
+          c.drawImage(image, -34, -34, 68, 68);
+          c.restore();
+        } else c.drawImage(image, x + 6, y + 13, 62, 62);
+      } else rounded(c, x + 16, y + 20, 42, 46, 12, color.color);
     }
-    context.fillStyle = '#fafafa';
-    context.font = detail ? '700 15px "Space Grotesk Variable", sans-serif' : '700 20px "Space Grotesk Variable", sans-serif';
+    c.fillStyle = ink;
+    c.font = '700 ' + (detail ? 17 : 22) + 'px "Space Grotesk Variable", sans-serif';
     const nameWidth = CARD_W - offset - 11;
-    const lines = detail ? cardLabel(context, node.name, nameWidth) : [trimLabel(context, node.name, nameWidth)];
-    const nameY = node.years && detail ? (lines.length === 1 ? 30 : 21) : (lines.length === 1 ? 40 : 31);
-    lines.forEach((line, index) => context.fillText(line, x + offset, y + nameY + index * 16));
+    const lines = cardLabel(c, node.name, nameWidth);
+    const nameY = node.years && detail ? (lines.length === 1 ? 34 : 24) : (lines.length === 1 ? 44 : 34);
+    lines.forEach((line, index) => c.fillText(line, x + offset, y + nameY + index * 18));
     if (detail && node.years) {
-      context.fillStyle = '#b1b1b9';
-      context.font = '11px "JetBrains Mono Variable", monospace';
-      context.fillText(node.years, x + offset, y + (lines.length === 1 ? 51 : 59), nameWidth);
+      c.fillStyle = '#463b55';
+      c.font = '700 11px "JetBrains Mono Variable", monospace';
+      c.fillText(node.years, x + offset, y + (lines.length === 1 ? 56 : 64), nameWidth);
     }
   }
 }

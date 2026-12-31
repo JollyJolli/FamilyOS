@@ -3,11 +3,16 @@ import 'd3-transition';
 import { zoom, zoomIdentity, zoomTransform, type ZoomTransform } from 'd3-zoom';
 import { CARD_H, CARD_W, type Rect, type TreeNode } from '../genealogy/layout';
 
+export const personScale = (width: number) => Math.min(1.3, Math.max(.66, (width - 36) / CARD_W));
+
 export function fitTransform(bounds: Rect, width: number, height: number) {
-  const margin = Math.min(48, width * .11, height * .11);
-  const k = Math.min(1.55, (width - margin * 2) / Math.max(1, bounds.w), (height - margin * 2) / Math.max(1, bounds.h));
+  const margin = Math.min(34, width * .10, height * .10);
+  const top = Math.min(width <= 500 ? 70 : 117, height * .24);
+  const bottom = Math.min(53, height * .17);
+  const available = height - top - bottom;
+  const k = Math.min(1.55, (width - margin * 2) / Math.max(1, bounds.w), available / Math.max(1, bounds.h));
   return zoomIdentity.translate((width - bounds.w * k) / 2 - bounds.x * k,
-    (height - bounds.h * k) / 2 - bounds.y * k).scale(k);
+    top + (available - bounds.h * k) / 2 - bounds.y * k).scale(k);
 }
 
 export function attachCamera(canvas: HTMLCanvasElement, onChange: (transform: ZoomTransform) => void,
@@ -31,13 +36,17 @@ export function attachCamera(canvas: HTMLCanvasElement, onChange: (transform: Zo
 
   return {
     transform: () => zoomTransform(canvas),
-    fit(width: number, height: number, animate = true) {
-      move(fitTransform(bounds, width, height), animate);
+    fit(width: number, height: number, animate = false, target = bounds) {
+      move(fitTransform(target, width, height), animate);
     },
     center(node: TreeNode, width: number, height: number, animate = true) {
-      const k = Math.min(1.3, Math.max(0.66, (width - 36) / CARD_W));
+      const k = personScale(width);
       move(zoomIdentity.translate(width / 2 - (node.x + CARD_W / 2) * k,
         height / 2 - (node.y + CARD_H / 2) * k).scale(k), animate);
+    },
+    lookAt(x: number, y: number, width: number, height: number) {
+      const { k } = zoomTransform(canvas);
+      move(zoomIdentity.translate(width / 2 - x * k, height / 2 - y * k).scale(k), false);
     },
     scale(factor: number) {
       surface.interrupt();

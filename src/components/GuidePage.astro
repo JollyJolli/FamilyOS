@@ -1,0 +1,53 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import type { MarkdownHeading } from 'astro';
+import PublicPage from './PublicPage.astro';
+import { breadcrumbs, socialPath } from '../site/meta';
+
+interface Props {
+  guide: CollectionEntry<'guides'>;
+  headings: MarkdownHeading[];
+  related: CollectionEntry<'guides'>[];
+}
+const { guide, headings, related } = Astro.props;
+const path = '/guides/' + guide.id;
+const { title, description, category } = guide.data;
+const outline = headings.filter(heading => heading.depth === 2);
+const canonical = new URL(path, Astro.site).href;
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'Article', headline: title, description, inLanguage: 'en', url: canonical,
+      mainEntityOfPage: canonical, author: { '@type': 'Organization', name: 'FamilyOS', url: Astro.site!.href },
+      image: new URL(socialPath, Astro.site).href },
+    breadcrumbs(Astro.site!, [{ name: 'Home', path: '/' }, { name: 'Guides', path: '/guides' }, { name: title, path }]),
+  ],
+};
+---
+<PublicPage title={title + ' · FamilyOS'} {description} {path} {schema} type="article" section="guides">
+  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/guides">Guides</a><span aria-hidden="true">/</span><span aria-current="page">{title}</span></nav>
+  <article class="guide-article">
+    <header class="public-hero article-hero">
+      <div>
+        <span class="guide-label mono" data-category={category}>{category}</span>
+        <h1>{title}</h1>
+        <p>{description}</p>
+        <div class="public-actions"><a class="button primary" href="/app">Open GEDCOM <span aria-hidden="true">↗</span></a></div>
+      </div>
+      <img src="/mascot-guide.svg" alt="" width="184" height="152" />
+    </header>
+    <div class="article-grid">
+      {outline.length > 0 && <nav class="article-toc" aria-labelledby="outline-heading">
+        <h2 id="outline-heading">On this page</h2>
+        <ul>{outline.map(({ slug, text }) => <li><a href={'#' + slug}>{text}</a></li>)}</ul>
+      </nav>}
+      <div class="public-prose"><slot /></div>
+    </div>
+  </article>
+  <section class="related-guides" aria-labelledby="related-title">
+    <h2 id="related-title">Related guides</h2>
+    <ul class="guide-grid">{related.map(item => <li>
+      <a class="guide-card" href={'/guides/' + item.id}><h3>{item.data.title}</h3><p>{item.data.description}</p><span class="guide-arrow" aria-hidden="true">↗</span></a>
+    </li>)}</ul>
+  </section>
+</PublicPage>

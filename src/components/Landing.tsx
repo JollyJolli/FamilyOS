@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { ArrowDownToLine, ArrowRight, ArrowUpRight, FileUp, GitBranch, CodeXml, MousePointer2, ShieldCheck, UsersRound } from 'lucide-react';
-import { displayName, initials, lifeYears, type Genealogy } from '../genealogy/model';
+import { ArrowDownToLine, ArrowRight, ArrowUpRight, FileUp, GitBranch, MousePointer2 } from 'lucide-react';
+import { displayName, lifeYears, type Person } from '../genealogy/model';
 import { copy } from '../ui/strings';
-import { Brand } from './Brand';
+import { Avatar } from './Avatar';
+import { PublicNav } from './PublicNav';
+import { PublicFooter } from './PublicFooter';
 
 const previewPeople = [
   { id: '@I1@', x: 33, y: 16, color: 0 }, { id: '@I2@', x: 67, y: 16, color: 1 },
@@ -15,20 +17,22 @@ const previewLinks = [
   { d: 'M180 200 H500 M340 200 V270 H180 V336 M340 270 H500 V336', ids: ['@I3@', '@I5@', '@I6@', '@I7@'] },
 ];
 
-type Props = { demo: Genealogy; dragging: boolean; open: () => void; onDemo: (id?: string) => void };
+type Props = { preview: Person[]; dragging: boolean; open: () => void; onDemo: (id?: string) => void };
 
-export function Landing({ demo, dragging, open, onDemo }: Props) {
+export function Landing({ preview, dragging, open, onDemo }: Props) {
   const [selected, setSelected] = useState('@I3@');
-  const current = demo.people.get(selected);
+  const current = preview.find(person => person.id === selected);
   return <div className="landing">
-    <header className="site-header shell">
-      <Brand />
-      <a className="github-link" href={copy.github} target="_blank" rel="noreferrer"><CodeXml size={16} /> GitHub <ArrowUpRight size={13} /></a>
-    </header>
+    <a className="skip-link" href="#main-content">Skip to content</a>
+    <PublicNav />
 
-    <main className="landing-main shell">
+    <main className="landing-main shell" id="main-content" tabIndex={-1}>
       <div className="hero-copy">
-        <p className="eyebrow mono"><span className="signal" />{copy.viewerLabel.toUpperCase()}</p>
+        <div className="hero-mark">
+          <p className="eyebrow mono"><span className="signal" />{copy.viewerLabel}</p>
+          <div className="hero-wordmark" aria-hidden="true">Family<span>OS</span></div>
+          <img className="mascot" src="/mascot.svg" alt="" width="184" height="152" fetchPriority="high" />
+        </div>
         <h1>{copy.slogan.slice(0, 2).map(line => <span key={line}>{line} </span>)}<em>{copy.slogan[2]}</em></h1>
         <p className="hero-description">{copy.description}</p>
         <div className="hero-actions flex flex-wrap items-center">
@@ -58,12 +62,12 @@ export function Landing({ demo, dragging, open, onDemo }: Props) {
                 className={link.ids.includes(selected) ? 'connected' : ''} />)}
             </svg>
             {previewPeople.map(node => {
-              const person = demo.people.get(node.id);
+              const person = preview.find(person => person.id === node.id);
               if (!person) return null;
               return <button className="preview-card" data-selected={selected === node.id} key={node.id}
-                style={{ left: node.x + '%', top: node.y + '%' }} aria-pressed={selected === node.id}
+                style={{ left: node.x + '%', top: node.y + '%' }} data-color={node.color} aria-pressed={selected === node.id}
                 onClick={() => setSelected(node.id)}>
-                <span className={'avatar avatar-' + node.color}>{initials(person)}</span>
+                <Avatar id={person.id} />
                 <span className="preview-identity"><strong>{displayName(person)}</strong><small className="mono">{lifeYears(person)}</small></span>
               </button>;
             })}
@@ -76,9 +80,6 @@ export function Landing({ demo, dragging, open, onDemo }: Props) {
       </section>
     </main>
 
-    <footer className="landing-footer shell">
-      <div><ShieldCheck size={17} /><span>{copy.local}</span><span className="footer-detail">{copy.staysLocal}</span></div>
-      <div className="footer-formats mono"><UsersRound size={16} /> GEDCOM <span>5.5.1 / 7</span></div>
-    </footer>
+    <PublicFooter />
   </div>;
 }
