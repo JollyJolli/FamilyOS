@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, FileUp, GitBranch, MousePointer2 } from 'lucide-react';
 import { displayName, lifeYears, type Person } from '../genealogy/model';
-import { copy } from '../ui/strings';
+import { useViewer } from '../i18n/viewer';
+import { localPath } from '../i18n/locale';
+import { localizedYears } from '../i18n/records';
 import { Avatar } from './Avatar';
 import { PublicNav } from './PublicNav';
 import { PublicFooter } from './PublicFooter';
@@ -17,14 +19,15 @@ const previewLinks = [
   { d: 'M180 200 H500 M340 200 V270 H180 V336 M340 270 H500 V336', ids: ['@I3@', '@I5@', '@I6@', '@I7@'] },
 ];
 
-type Props = { preview: Person[]; dragging: boolean; open: () => void; onDemo: (id?: string) => void };
+type Props = { preview: Person[]; dragging: boolean; open: () => void; onDemo: (id?: string) => void; settings: React.ReactNode };
 
-export function Landing({ preview, dragging, open, onDemo }: Props) {
+export function Landing({ preview, dragging, open, onDemo, settings }: Props) {
+  const { copy, locale } = useViewer();
   const [selected, setSelected] = useState('@I3@');
   const current = preview.find(person => person.id === selected);
   return <div className="landing">
-    <a className="skip-link" href="#main-content">Skip to content</a>
-    <PublicNav />
+    <a className="skip-link" href="#main-content">{copy.skip}</a>
+    <PublicNav locale={locale} settings={settings} />
 
     <main className="landing-main shell" id="main-content" tabIndex={-1}>
       <div className="hero-copy">
@@ -37,7 +40,7 @@ export function Landing({ preview, dragging, open, onDemo }: Props) {
         <p className="hero-description">{copy.description}</p>
         <div className="hero-actions flex flex-wrap items-center">
           <button className="button primary" onClick={open}><FileUp size={17} />{copy.open}</button>
-          <a className="button secondary" href="/app?demo" onClick={event => {
+          <a className="button secondary" href={localPath(locale, '/app?demo')} onClick={event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
             onDemo();
@@ -68,7 +71,7 @@ export function Landing({ preview, dragging, open, onDemo }: Props) {
                 style={{ left: node.x + '%', top: node.y + '%' }} data-color={node.color} aria-pressed={selected === node.id}
                 onClick={() => setSelected(node.id)}>
                 <Avatar id={person.id} />
-                <span className="preview-identity"><strong>{displayName(person)}</strong><small className="mono">{lifeYears(person)}</small></span>
+                <span className="preview-identity"><strong>{displayName(person, copy.unnamed)}</strong><small className="mono">{localizedYears(lifeYears(person), locale)}</small></span>
               </button>;
             })}
           </div>
@@ -80,6 +83,6 @@ export function Landing({ preview, dragging, open, onDemo }: Props) {
       </section>
     </main>
 
-    <PublicFooter />
+    <PublicFooter locale={locale} />
   </div>;
 }

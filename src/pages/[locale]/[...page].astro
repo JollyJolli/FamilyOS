@@ -1,0 +1,25 @@
+---
+import ViewerPage from '../../components/ViewerPage.astro';
+import GuideIndex from '../../components/GuideIndex.astro';
+import GuidePage from '../../components/GuidePage.astro';
+import InformationPage from '../../components/InformationPage.astro';
+import NotFoundPage from '../../components/NotFoundPage.astro';
+import { guideSlugs, locales, type GuideSlug, type Locale } from '../../i18n/locale';
+
+type Page = 'home' | 'app' | 'guides' | 'privacy' | 'changelog' | '404' | GuideSlug;
+export function getStaticPaths() {
+  const pages: { path?: string; page: Page }[] = [
+    { page: 'home' }, ...(['app', 'guides', 'privacy', 'changelog', '404'] as const).map(page => ({ path: page, page })),
+    ...guideSlugs.map(page => ({ path: 'guides/' + page, page })),
+  ];
+  return locales.filter(locale => locale !== 'en').flatMap(locale => pages.map(({ path, page }) => ({
+    params: { locale, page: path }, props: { locale, page },
+  })));
+}
+const { locale, page } = Astro.props as { locale: Locale; page: Page };
+---
+{page === 'home' || page === 'app' ? <ViewerPage {locale} {page} />
+  : page === 'guides' ? <GuideIndex {locale} />
+  : page === 'privacy' || page === 'changelog' ? <InformationPage {locale} {page} />
+  : page === '404' ? <NotFoundPage {locale} />
+  : <GuidePage {locale} slug={page} />}

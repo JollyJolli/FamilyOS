@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { issueText } from '../../src/i18n/records.ts';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { decodeGedcom, importGedcom } from '../../src/genealogy/import.ts';
@@ -20,7 +21,7 @@ test('reads GEDCOM 5.5.1 fields, preserves uncertainty and separates same-name p
   assert.equal(a.birth[0].place, 'São Vicente');
   assert.match(a.notes[0].text!, /<img.*\nsecond line!/);
   assert.deepEqual(a.sources[0], { reference: '@S@', title: 'Test archive', page: 'Page 7', text: undefined });
-  assert.match(data.diagnostics.join(' '), /@MISSING@/);
+  assert.match(data.diagnostics.map(issue => issueText(issue, 'en')).join(' '), /@MISSING@/);
   const family = relatives(indexFamilies(data), '@B@');
   assert.equal(family.parents[0].person, '@A@');
   assert.equal(family.parents[0].link?.pedigree, 'adopted');
@@ -75,7 +76,7 @@ test('keeps ambiguous records and refuses to bind their references', () => {
   assert.equal(data.people.size, 6);
   assert.equal([...data.people.values()].filter(person => person.recordId === '@A@').length, 2);
   assert.equal(data.families[0].partners.length, 0);
-  assert.match(data.diagnostics.join(' '), /Duplicate record identifier @A@/);
+  assert.match(data.diagnostics.map(issue => issueText(issue, 'en')).join(' '), /Duplicate record identifier @A@/);
 });
 
 test('rejects empty, invalid, unsupported byte encodings, and person-free files', () => {

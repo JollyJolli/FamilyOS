@@ -1,0 +1,22 @@
+---
+import PublicPage from './PublicPage.astro';
+import { messages } from '../i18n/messages';
+import { localPath, type Locale } from '../i18n/locale';
+
+const { locale = 'en' } = Astro.props as { locale?: Locale };
+const copy = messages(locale);
+---
+<PublicPage path="/404" title={copy.missingTitle + ' · FamilyOS'} description={copy.missingDescription} {locale} noindex>
+  <section class="public-hero not-found">
+    <div>
+      <span class="guide-label mono" data-category="Troubleshooting">404</span>
+      <h1>{copy.wrongBranch}</h1>
+      <p>{copy.missingBody}</p>
+      <div class="public-actions">
+        <a class="button primary" href={localPath(locale, '/')}>{copy.backHome}</a>
+        <a class="button secondary" href={localPath(locale, '/guides')}>{copy.browseGuides}</a>
+      </div>
+    </div>
+    <img src="/mascot-error.svg" width="184" height="152" alt="" />
+  </section>
+</PublicPage>

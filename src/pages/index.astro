@@ -1,10 +1,4 @@
 ---
-import Document from '../components/Document.astro';
-import { FamilyOS } from '../components/FamilyOS';
-import { demoPreview } from '../site/viewer-loader';
-import { homeMeta, viewerSchema } from '../site/meta';
-const preview = await demoPreview();
+import ViewerPage from '../components/ViewerPage.astro';
 ---
-<Document {...homeMeta} schema={viewerSchema(Astro.site!)}>
-  <FamilyOS client:load initialPage="home" {preview} site={Astro.site!.origin} />
-</Document>
+<ViewerPage page="home" />

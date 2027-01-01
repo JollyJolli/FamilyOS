@@ -3,10 +3,12 @@ import { ArrowLeft, ArrowRight, Focus, Minus, Plus, UsersRound } from 'lucide-re
 import { useReducedMotion } from 'motion/react';
 import { CARD_H, CARD_W, type Rect, type TreeLayout } from '../genealogy/layout';
 import { attachCamera, personScale } from '../graph/camera';
-import { hitPerson, paintTree, type Highlight } from '../graph/render';
+import { hitPerson, paintTree, type CanvasOptions, type Highlight } from '../graph/render';
 import { avatarSource, avatarVariant } from '../ui/avatar';
 import type { Destination } from '../ui/navigation';
-import { copy } from '../ui/strings';
+import { useViewer } from '../i18n/viewer';
+import { languageTags } from '../i18n/locale';
+import { treePalette } from '../ui/palette';
 import { MAP_HEIGHT, MAP_WIDTH, Minimap, minimapTransform } from './Minimap';
 
 type Props = {
@@ -17,6 +19,7 @@ type Props = {
 
 export function TreeCanvas({ layout, destination, revision, highlight, onSelect, onFit,
   onFamily, goBack, goForward, canBack, canForward }: Props) {
+  const { copy, prefs, locale } = useViewer();
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const readout = useRef<HTMLOutputElement>(null);
@@ -27,7 +30,13 @@ export function TreeCanvas({ layout, destination, revision, highlight, onSelect,
   const hover = useRef<string | undefined>(undefined);
   const mode = useRef<'destination' | 'free'>('destination');
   const invalidation = useRef(() => {});
-  const reduced = useReducedMotion();
+  const systemReduced = useReducedMotion();
+  const reduced = useRef(Boolean(systemReduced || prefs.reduceMotion));
+  const options = useMemo<CanvasOptions>(() => ({
+    copy, locale, branchColors: treePalette(prefs.colorblind, prefs.contrast), contrast: prefs.contrast,
+    numbers: new Intl.NumberFormat(languageTags[locale], { maximumFractionDigits: 1 }),
+  }), [copy, locale, prefs.colorblind, prefs.contrast]);
+  const appearance = useRef(options);
   const map = useMemo(() => minimapTransform(layout), [layout]);
   const target = useRef<{ destination: Destination; bounds?: Rect }>({ destination });
 
@@ -56,8 +65,8 @@ export function TreeCanvas({ layout, destination, revision, highlight, onSelect,
       frame = 0;
       const transform = control.transform();
       const { width, height, dpr } = size.current;
-      paintTree(context!, layout, transform, width, height, dpr, active.current, hover.current, avatar);
-      const value = Math.round(transform.k * 1000) / 10 + '%';
+      paintTree(context!, layout, transform, width, height, dpr, active.current, hover.current, avatar, appearance.current);
+      const value = appearance.current.numbers.format(transform.k * 100) + '%';
       if (readout.current && readout.current.value !== value) readout.current.value = value;
       const rect = viewport.current;
       if (rect) {
@@ -72,7 +81,7 @@ export function TreeCanvas({ layout, destination, revision, highlight, onSelect,
       container!.dataset.ready = 'true';
     }
     function schedule() { if (!frame && alive) frame = requestAnimationFrame(draw); }
-    const control = attachCamera(surface, schedule, Boolean(reduced), layout.bounds);
+    const control = attachCamera(surface, schedule, () => reduced.current, layout.bounds);
     camera.current = control;
     invalidation.current = schedule;
 
@@ -112,7 +121,14 @@ export function TreeCanvas({ layout, destination, revision, highlight, onSelect,
       surface.removeEventListener('pointerdown', free);
       control.destroy();
     };
-  }, [layout, map, reduced]);
+  }, [layout, map]);
+
+  useLayoutEffect(() => {
+    if (appearance.current.locale !== options.locale) mode.current = 'free';
+    appearance.current = options;
+    reduced.current = Boolean(systemReduced || prefs.reduceMotion);
+    invalidation.current();
+  }, [options, systemReduced, prefs.reduceMotion, prefs.minimap]);
 
   const familyIds = highlight?.relatives;
   useLayoutEffect(() => {
@@ -146,12 +162,10 @@ export function TreeCanvas({ layout, destination, revision, highlight, onSelect,
   function keys(event: KeyboardEvent<HTMLCanvasElement>) {
     const steps: Record<string, [number, number]> = { ArrowLeft: [70, 0], ArrowRight: [-70, 0], ArrowUp: [0, 70], ArrowDown: [0, -70] };
     const step = steps[event.key];
-    if (step) pan(...step);
-    else if (event.key === '+' || event.key === '=') scale(1.3);
-    else if (event.key === '-') scale(1 / 1.3);
-    else if (event.key === '0') onFit();
-    else return;
-    event.preventDefault();
+    if (step && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      pan(...step);
+      event.preventDefault();
+    }
   }
 
   function hit(x: number, y: number) {
@@ -161,7 +175,7 @@ export function TreeCanvas({ layout, destination, revision, highlight, onSelect,
   }
 
   return <div className="stage" ref={stage} data-node-count={layout.nodes.size} data-view={destination.kind}>
-    <canvas ref={canvas} tabIndex={0} aria-label={copy.workspace + '. ' + copy.keyboard + ' ' + copy.search + ' in the toolbar.'}
+    <canvas ref={canvas} tabIndex={0} role="img" aria-label={copy.workspace + '. ' + copy.keyboard}
       onKeyDown={keys}
       onClick={event => { const person = hit(event.clientX, event.clientY); if (person) onSelect(person); }}
       onPointerMove={event => {
@@ -176,25 +190,25 @@ export function TreeCanvas({ layout, destination, revision, highlight, onSelect,
         event.currentTarget.classList.remove('over-person');
         invalidation.current();
       }} />
-    <div className="view-controls" aria-label={copy.history} data-tour="history">
+    <div className="view-controls" role="group" aria-label={copy.history} data-tour="history">
       <button className="icon-button" title={copy.back} aria-label={copy.back} disabled={!canBack} onClick={goBack}><ArrowLeft size={17} /></button>
       <button className="icon-button" title={copy.forward} aria-label={copy.forward} disabled={!canForward} onClick={goForward}><ArrowRight size={17} /></button>
       <button className="button family-control" title={copy.focusFamily} aria-label={copy.focusFamily} data-tour="family" disabled={!highlight} onClick={onFamily}>
         <UsersRound size={16} /><span>{copy.focusFamily}</span>
       </button>
     </div>
-    <Minimap ref={viewport} layout={layout} pan={pan} jump={(x, y) => {
+    {prefs.minimap && <Minimap ref={viewport} layout={layout} pan={pan} jump={(x, y) => {
       mode.current = 'free';
       camera.current?.lookAt(x, y, size.current.width, size.current.height);
-    }} />
-    <div className="canvas-key mono" aria-hidden="true">
+    }} />}
+    <div className="canvas-key mono">
       {copy.canvasLegend.map(label => <span key={label}><i />{label}</span>)}
     </div>
-    <div className="camera-controls" aria-label={copy.dragControls} data-tour="zoom">
-      <button className="icon-button" title={copy.zoomOut} aria-label={copy.zoomOut} onClick={() => scale(1 / 1.3)}><Minus size={16} /></button>
+    <div className="camera-controls" role="group" aria-label={copy.dragControls} data-tour="zoom">
+      <button className="icon-button" title={copy.zoomOut} aria-label={copy.zoomOut} data-camera="out" onClick={() => scale(1 / 1.3)}><Minus size={16} /></button>
       <output className="mono" ref={readout} aria-label={copy.zoomLevel} aria-live="off">100%</output>
-      <button className="icon-button" title={copy.zoomIn} aria-label={copy.zoomIn} onClick={() => scale(1.3)}><Plus size={16} /></button>
-      <button className="icon-button fit-control" title={copy.fit} aria-label={copy.fit} onClick={onFit}><Focus size={18} /></button>
+      <button className="icon-button" title={copy.zoomIn} aria-label={copy.zoomIn} data-camera="in" onClick={() => scale(1.3)}><Plus size={16} /></button>
+      <button className="icon-button fit-control" title={copy.fit} aria-label={copy.fit} data-camera="fit" onClick={onFit}><Focus size={18} /></button>
     </div>
   </div>;
 }

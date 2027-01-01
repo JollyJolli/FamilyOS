@@ -374,3 +374,83 @@ button { cursor: pointer; }
   .toolbar-actions .icon-button, .toolbar-actions .tool-open { width: 28px; height: 29px; min-height: 29px; box-shadow: 2px 2px var(--color-ink); }
   .toolbar-actions { gap: 4px; }
 }
+
+[hidden] { display: none !important; }
+:where(a, button, input, select, summary, canvas, [tabindex="-1"]):focus-visible {
+  outline: 3px solid var(--deep-violet); outline-offset: 3px;
+}
+:where(.public-main, .landing-main, .workspace-main)[tabindex="-1"]:focus-visible {
+  outline: 3px solid var(--deep-violet); outline-offset: -3px;
+}
+.language-links { position: relative; z-index: 4; border: var(--border); border-radius: 8px; background: var(--color-paper); font-weight: 700; }
+.language-links summary { cursor: pointer; padding: 5px 8px; min-height: 33px; font-size: 13px; }
+.language-links ul { position: absolute; inset: calc(100% + 6px) 0 auto auto; min-width: 155px; list-style: none; padding: 5px; margin: 0; border: var(--border); border-radius: 8px; background: var(--color-paper); box-shadow: var(--shadow); }
+.language-links a { display: block; padding: 6px 7px; white-space: nowrap; font-size: 14px; }
+.language-links a[aria-current] { background: var(--color-lime); border-radius: 4px; }
+.language-suggestion { position: fixed; z-index: 9; inset: auto 16px 16px auto; width: min(350px, calc(100% - 32px)); padding: 12px; border: var(--border); border-radius: 10px; background: var(--color-paper); box-shadow: var(--shadow); }
+.language-suggestion p { font-size: 15px; font-weight: 700; margin-bottom: 7px; }
+.language-suggestion button, .language-suggestion a { min-height: 40px; margin: 0 7px 5px 0; }
+.settings-trigger, .directory-trigger { background: var(--yellow); }
+.preferences-dialog { padding: 14px 16px 18px; }
+.preferences-dialog .help-top { margin-bottom: 10px; }
+.preferences-dialog .help-top .icon-button { width: 40px; height: 40px; }
+.settings-options { display: grid; gap: 6px; }
+.settings-options label { display: flex; align-items: center; justify-content: space-between; min-height: 38px; gap: 8px; font-weight: 700; overflow-wrap: anywhere; }
+.settings-options .toggle-row { justify-content: flex-start; cursor: pointer; }
+.settings-options select, .directory-search input { max-width: 62%; min-height: 40px; color: var(--color-ink); padding: 4px 7px; border: var(--border); border-radius: 7px; background: var(--color-paper); font-size: 1rem; }
+.settings-options input[type="checkbox"] { width: 21px; height: 21px; flex: none; accent-color: var(--deep-violet); }
+.shortcut-reference { border-top: var(--border); margin: 11px 0; padding-top: 8px; }
+.shortcut-reference h3 { font-size: 1rem; font-weight: 700; }
+.shortcut-reference dl > div { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: baseline; margin-top: 7px; font-size: .875rem; }
+.shortcut-reference kbd { display: inline-block; padding: 1px 4px; border: 1.5px solid var(--color-ink); background: var(--cyan); border-radius: 4px; white-space: nowrap; }
+.directory-dialog { width: min(520px, calc(100vw - 32px)); }
+.directory-search { display: grid; gap: 4px; font-size: .9rem; font-weight: 700; margin: 8px 0; }
+.directory-search input { max-width: none; width: 100%; }
+.directory-dialog .relative-list { padding: 5px 3px 8px; }
+.directory-dialog .relative-list button { min-height: 42px; grid-template-columns: minmax(0, 1fr) auto; padding-inline: 8px; overflow-wrap: anywhere; }
+.workspace-toolbar .toolbar-actions { flex-wrap: wrap; }
+.file-count { overflow-wrap: anywhere; }
+.canvas-key span:first-child i { border-top-style: solid; }
+.canvas-key span:last-child i { border-top-style: dashed; }
+.hero-copy h1 span { overflow-wrap: anywhere; }
+.tour-tooltip, .help-dialog { overflow-wrap: anywhere; }
+.tour-tooltip { max-height: calc(100dvh - 16px); overflow: auto; }
+[data-text-size="large"] { font-size: 18px; }
+[data-text-size="larger"] { font-size: 20px; }
+[data-text-size="large"], [data-text-size="larger"] {
+  & .button, & .profile ul, & .vital, & .toolbar-actions .tool-open, & .filename, & .search-result,
+  & .help-dialog p, & .tour-copy p, & .search-field input, & .footer-links, & .public-nav-link,
+  & .public-prose, & .guide-card p, & .import-card p, & .hero-description, & .public-hero p { font-size: 1rem; }
+  & .profile h2, & .help-top h2, & .tour-copy h2 { font-size: 1.35rem; }
+  & .workspace-footer, & .canvas-key, & .file-count { font-size: .72rem; }
+}
+[data-contrast="true"] {
+  --color-ink: #111;
+  --color-paper: #fff;
+  --color-lavender: #f4edff;
+  --deep-violet: #3b157c;
+  & :where(.file-count, .footer-detail, .drop-hint, .profile-identity p, .profile-empty, .record-text small, .search-meta) { color: #111; }
+  & .search-field, & .profile-identity, & .tour-tooltip { background: #fff; }
+}
+[data-colorblind="true"] { --pink: #e9d4f6; --mint: #cceaff; --yellow: #ffe0a0; }
+[data-reduced-motion="true"] *, [data-reduced-motion="true"] *::before, [data-reduced-motion="true"] *::after {
+  animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important;
+}
+@media (max-width: 730px) {
+  .site-header { flex-wrap: wrap; row-gap: 5px; padding-block: 6px; }
+  .public-nav { flex-wrap: wrap; justify-content: flex-end; }
+  .workspace-toolbar { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .workspace-toolbar:has(.directory-trigger) .toolbar-actions { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
+  .workspace-toolbar:has(.directory-trigger) .workspace-search { grid-row: 3; }
+  .toolbar-actions .icon-button, .toolbar-actions .tool-open { width: 42px; height: 42px; min-height: 42px; }
+  .workspace-toolbar .file-count { line-height: 1.25; }
+  .view-controls .family-control { max-width: min(165px, 42vw); white-space: normal; text-align: left; line-height: 1.1; }
+  .camera-controls .icon-button { width: 37px; height: 37px; }
+}
+@media (max-width: 373px) {
+  .public-nav { justify-content: flex-start; }
+  .site-header .public-nav { column-gap: 5px; }
+  .toolbar-actions { gap: 5px; }
+  .toolbar-actions .icon-button, .toolbar-actions .tool-open { width: 38px; height: 40px; min-height: 40px; }
+  .hero-actions .button { white-space: normal; }
+}

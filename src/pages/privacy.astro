@@ -1,25 +1,4 @@
 ---
-import PublicPage from '../components/PublicPage.astro';
+import InformationPage from '../components/InformationPage.astro';
 ---
-<PublicPage path="/privacy" title="Privacy · FamilyOS" description="See what FamilyOS keeps in browser memory, when a tree is cleared, and what ordinary hosting requests can reveal.">
-  <header class="public-hero article-hero">
-    <div>
-      <h1>Privacy</h1>
-      <p>Your family tree stays on the device where you open it.</p>
-    </div>
-    <img src="/mascot.svg" width="184" height="152" alt="" />
-  </header>
-  <article class="public-prose standalone">
-    <h2>What the viewer reads</h2>
-    <p>When you pick or drop a file, the browser reads it on your device. FamilyOS uses it to create the tree, search index, and profiles in memory. The app does not send the file, its name, or its records to a server or put them in the page address. FamilyOS leaves the original file as it is.</p>
-    <p>Notes and sources are rendered as text. FamilyOS does not request external photos or documents referenced in your GEDCOM.</p>
-
-    <h2>How to clear a tree</h2>
-    <p><strong>Close file</strong> clears the tree, search index, profiles and navigation history from the workspace. Opening a different file or reloading the page starts a fresh session. FamilyOS does not save your tree in cookies, browser storage, or a database.</p>
-    <p>Your original and any downloaded copies remain wherever you saved them. A tab left open can still show your tree to someone using that device. Close the file when you are done on a shared computer. Browser extensions, device backups, and screen captures are outside the viewer’s control.</p>
-
-    <h2>What the website host can see</h2>
-    <p>Visiting FamilyOS makes ordinary requests for pages, fonts, scripts and images. The host or its delivery provider may see information such as the requested URL, IP address, browser details and request time. The viewer has no accounts, analytics scripts, advertising trackers or tracking cookies. Hosting logs are handled by the hosting provider, and FamilyOS does not control their retention.</p>
-    <p>Links to other services take you to those services under their own privacy practices. Downloading the fictional sample is an ordinary website request and does not include information about your own tree.</p>
-  </article>
-</PublicPage>
+<InformationPage page="privacy" />

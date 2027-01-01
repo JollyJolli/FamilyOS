@@ -1,0 +1,20 @@
+---
+import { getEntry, render } from 'astro:content';
+import PublicPage from './PublicPage.astro';
+import { messages } from '../i18n/messages';
+import type { Locale } from '../i18n/locale';
+
+const { page, locale = 'en' } = Astro.props as { page: 'privacy' | 'changelog'; locale?: Locale };
+const copy = messages(locale);
+const entry = await getEntry('information', locale + '/' + page);
+if (!entry) throw new Error('Missing localized page: ' + locale + '/' + page);
+const { Content } = await render(entry);
+const privacy = page === 'privacy';
+---
+<PublicPage path={'/' + page} title={copy[page] + ' · FamilyOS'} description={privacy ? copy.privacyDescription : copy.changelogDescription} {locale}>
+  <header class="public-hero article-hero">
+    <div><h1>{copy[page]}</h1><p>{privacy ? copy.privacyIntro : copy.changelogIntro}</p></div>
+    <img src={privacy ? '/mascot.svg' : '/mascot-tour.svg'} width="184" height="152" alt="" />
+  </header>
+  <article class="public-prose standalone"><Content /></article>
+</PublicPage>

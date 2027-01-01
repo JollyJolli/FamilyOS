@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { locales, localPath } from '../../src/i18n/locale';
 
 const origin = 'https://familyos.formen.cc';
 const guides = ['what-is-gedcom', 'open-gedcom', 'ancestry', 'myheritage', 'familysearch', 'troubleshooting'];
@@ -54,7 +55,8 @@ test('builds unique SEO metadata, crawlable noindex pages, and valid public link
   const sitemap = await request.get('/sitemap.xml');
   expect(sitemap.ok()).toBe(true);
   const urls = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-  expect(urls.sort()).toEqual(publicPaths.map(path => origin + path).sort());
+  expect(urls.sort()).toEqual(locales.flatMap(locale => publicPaths.map(path => origin + localPath(locale, path))).sort());
+  expect(await sitemap.text()).toContain('hreflang="pt-BR"');
   const robots = await (await request.get('/robots.txt')).text();
   expect(robots).toContain('Sitemap: ' + origin + '/sitemap.xml');
   expect(robots).not.toMatch(/Disallow:\s*\/app/);

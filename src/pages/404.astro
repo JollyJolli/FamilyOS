@@ -1,17 +1,30 @@
 ---
-import PublicPage from '../components/PublicPage.astro';
+import NotFoundPage from '../components/NotFoundPage.astro';
 ---
-<PublicPage path="/404" title="Page not found · FamilyOS" description="This branch leads to a missing page. Return to FamilyOS or find help in the GEDCOM guides." noindex>
-  <section class="public-hero not-found">
-    <div>
-      <span class="guide-label mono" data-category="Troubleshooting">404</span>
-      <h1>Wrong branch.</h1>
-      <p>We couldn’t find that page. You can head home or look for what you need in the guides.</p>
-      <div class="public-actions">
-        <a class="button primary" href="/">Back home</a>
-        <a class="button secondary" href="/guides">Browse guides</a>
-      </div>
-    </div>
-    <img src="/mascot-error.svg" width="184" height="152" alt="" />
-  </section>
-</PublicPage>
+<NotFoundPage />
+<script>
+  import { languageTags, localPath, parsePath } from '../i18n/locale';
+
+  async function localizeMissingPage() {
+    const { locale } = parsePath(location.pathname);
+    if (locale === 'en') return;
+    try {
+      // Static hosts serve this fallback with status 404. Keep the requested
+      // address and status while replacing its contents with the localized page.
+      const response = await fetch(localPath(locale, '/404'));
+      if (!response.ok) return;
+      const localized = new DOMParser().parseFromString(await response.text(), 'text/html');
+      if (localized.documentElement.lang !== languageTags[locale]) return;
+      const content = localized.querySelector('.public-page');
+      if (!content) return;
+      document.querySelector('.public-page')?.replaceWith(content);
+      document.documentElement.lang = languageTags[locale];
+      document.title = localized.title;
+      for (const selector of ['link[rel="canonical"]', 'meta[name="description"]', 'meta[name^="twitter:"]', 'meta[property^="og:"]']) {
+        for (const current of document.head.querySelectorAll(selector)) current.remove();
+        for (const replacement of localized.head.querySelectorAll(selector)) document.head.append(replacement.cloneNode(true));
+      }
+    } catch { /* keep the static fallback if the localized page cannot load */ }
+  }
+  void localizeMissingPage();
+</script>

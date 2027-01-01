@@ -1,53 +1,57 @@
 ---
-import type { CollectionEntry } from 'astro:content';
-import type { MarkdownHeading } from 'astro';
+import { render } from 'astro:content';
 import PublicPage from './PublicPage.astro';
 import { breadcrumbs, socialPath } from '../site/meta';
+import { getGuide } from '../site/guides';
+import { languageTags, localPath, type GuideSlug, type Locale } from '../i18n/locale';
+import { messages } from '../i18n/messages';
 
-interface Props {
-  guide: CollectionEntry<'guides'>;
-  headings: MarkdownHeading[];
-  related: CollectionEntry<'guides'>[];
-}
-const { guide, headings, related } = Astro.props;
-const path = '/guides/' + guide.id;
+const { slug, locale = 'en' } = Astro.props as { slug: GuideSlug; locale?: Locale };
+const copy = messages(locale);
+const guide = await getGuide(locale, slug);
+const { Content, headings } = await render(guide);
+const related = await Promise.all(guide.data.related.map(async slug => ({ slug, entry: await getGuide(locale, slug) })));
+const path = '/guides/' + slug;
 const { title, description, category } = guide.data;
 const outline = headings.filter(heading => heading.depth === 2);
-const canonical = new URL(path, Astro.site).href;
+const canonical = new URL(localPath(locale, path), Astro.site).href;
 const schema = {
   '@context': 'https://schema.org',
   '@graph': [
-    { '@type': 'Article', headline: title, description, inLanguage: 'en', url: canonical,
+    { '@type': 'Article', headline: title, description, inLanguage: languageTags[locale], url: canonical,
       mainEntityOfPage: canonical, author: { '@type': 'Organization', name: 'FamilyOS', url: Astro.site!.href },
       image: new URL(socialPath, Astro.site).href },
-    breadcrumbs(Astro.site!, [{ name: 'Home', path: '/' }, { name: 'Guides', path: '/guides' }, { name: title, path }]),
+    breadcrumbs(Astro.site!, [{ name: copy.home, path: '/' }, { name: copy.guides, path: '/guides' }, { name: title, path }], locale),
   ],
 };
 ---
-<PublicPage title={title + ' · FamilyOS'} {description} {path} {schema} type="article" section="guides">
-  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/guides">Guides</a><span aria-hidden="true">/</span><span aria-current="page">{title}</span></nav>
+<PublicPage title={title + ' · FamilyOS'} {description} {path} {schema} {locale} type="article" section="guides">
+  <nav class="breadcrumbs" aria-label={copy.breadcrumb}>
+    <a href={localPath(locale, '/')}>{copy.home}</a><span aria-hidden="true">/</span>
+    <a href={localPath(locale, '/guides')}>{copy.guides}</a><span aria-hidden="true">/</span><span aria-current="page">{title}</span>
+  </nav>
   <article class="guide-article">
     <header class="public-hero article-hero">
       <div>
-        <span class="guide-label mono" data-category={category}>{category}</span>
+        <span class="guide-label mono" data-category={category}>{copy[category]}</span>
         <h1>{title}</h1>
         <p>{description}</p>
-        <div class="public-actions"><a class="button primary" href="/app">Open GEDCOM <span aria-hidden="true">↗</span></a></div>
+        <div class="public-actions"><a class="button primary" href={localPath(locale, '/app')}>{copy.open} <span aria-hidden="true">↗</span></a></div>
       </div>
       <img src="/mascot-guide.svg" alt="" width="184" height="152" />
     </header>
     <div class="article-grid">
       {outline.length > 0 && <nav class="article-toc" aria-labelledby="outline-heading">
-        <h2 id="outline-heading">On this page</h2>
+        <h2 id="outline-heading">{copy.onPage}</h2>
         <ul>{outline.map(({ slug, text }) => <li><a href={'#' + slug}>{text}</a></li>)}</ul>
       </nav>}
-      <div class="public-prose"><slot /></div>
+      <div class="public-prose"><Content /></div>
     </div>
   </article>
   <section class="related-guides" aria-labelledby="related-title">
-    <h2 id="related-title">Related guides</h2>
-    <ul class="guide-grid">{related.map(item => <li>
-      <a class="guide-card" href={'/guides/' + item.id}><h3>{item.data.title}</h3><p>{item.data.description}</p><span class="guide-arrow" aria-hidden="true">↗</span></a>
+    <h2 id="related-title">{copy.relatedGuides}</h2>
+    <ul class="guide-grid">{related.map(({ slug, entry }) => <li>
+      <a class="guide-card" href={localPath(locale, '/guides/' + slug)}><h3>{entry.data.title}</h3><p>{entry.data.description}</p><span class="guide-arrow" aria-hidden="true">↗</span></a>
     </li>)}</ul>
   </section>
 </PublicPage>

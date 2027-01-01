@@ -49,10 +49,10 @@ export interface Genealogy {
   people: Map<string, Person>;
   families: Family[];
   version?: string;
-  diagnostics: string[];
+  diagnostics: ImportIssue[];
 }
 
-export const displayName = (person: Person) => person.names[0]?.full || 'Unnamed person';
+export const displayName = (person: Person, unnamed = 'Unnamed person') => person.names[0]?.full || unnamed;
 
 export function lifeYears(person: Person) {
   const year = (event: VitalEvent | undefined) => {
@@ -79,3 +79,9 @@ export function avatarIndex(id: string) {
   for (const char of id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
   return hash % 5;
 }
+export type ImportIssue =
+  | { key: 'encodingError' | 'emptyFile' | 'noIndividuals' | 'notGedcom' | 'missingHeader' | 'missingTrailer' | 'missingId' | 'badStructure' | 'ansel' }
+  | { key: 'badLines'; values: { count: number } }
+  | { key: 'duplicateId'; values: { id: string } }
+  | { key: 'otherVersion'; values: { version: string } }
+  | { key: 'badReference'; values: { type: string; id: string } };

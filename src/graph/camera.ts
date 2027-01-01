@@ -16,7 +16,7 @@ export function fitTransform(bounds: Rect, width: number, height: number) {
 }
 
 export function attachCamera(canvas: HTMLCanvasElement, onChange: (transform: ZoomTransform) => void,
-  reduced: boolean, bounds: Rect) {
+  reduced: () => boolean, bounds: Rect) {
   const surface = select(canvas);
   const behavior = zoom<HTMLCanvasElement, unknown>()
     .scaleExtent([Math.min(.02, 10 / Math.max(1, bounds.w, bounds.h)), 3.5])
@@ -30,7 +30,7 @@ export function attachCamera(canvas: HTMLCanvasElement, onChange: (transform: Zo
 
   function move(target: ZoomTransform, animate: boolean) {
     surface.interrupt();
-    if (animate && !reduced) surface.transition().duration(440).call(behavior.transform, target);
+    if (animate && !reduced()) surface.transition().duration(440).call(behavior.transform, target);
     else surface.call(behavior.transform, target);
   }
 

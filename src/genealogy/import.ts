@@ -1,7 +1,16 @@
 import parser from '@treeviz/gedcom-parser';
 import type { Common } from '@treeviz/gedcom-parser/classes';
 import type { MultiTag } from '@treeviz/gedcom-parser/types';
-import type { ChildLink, Family, Genealogy, Note, Person, Source, VitalEvent } from './model.ts';
+import type { ChildLink, Family, Genealogy, ImportIssue, Note, Person, Source, VitalEvent } from './model.ts';
+import { issueText } from '../i18n/records.ts';
+
+export class GedcomImportError extends Error {
+  readonly issue: ImportIssue;
+  constructor(issue: ImportIssue) {
+    super(issueText(issue, 'en'));
+    this.issue = issue;
+  }
+}
 
 const linePattern = /^(\d+)[ \t]+(?:(@[^@\s]+@)[ \t]+)?([A-Z_][A-Z0-9_]*)(?:[ \t](.*))?$/i;
 const pointer = /^@[^@\s]+@$/;
@@ -20,7 +29,7 @@ export function decodeGedcom(bytes: ArrayBuffer) {
     if (text.includes('\0')) throw new Error();
     return text;
   } catch {
-    throw new Error('This file uses an unsupported text encoding. Export it as UTF-8 GEDCOM and try again.');
+    throw new GedcomImportError({ key: 'encodingError' });
   }
 }
 
@@ -38,9 +47,10 @@ const text = (node: Common | undefined): string | undefined => {
 };
 
 export function importGedcom(input: string): Genealogy {
-  if (!input.trim()) throw new Error('This file is empty. Choose a GEDCOM that contains people.');
+  if (!input.trim()) throw new GedcomImportError({ key: 'emptyFile' });
   const original = input.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
-  const diagnostics = new Set<string>();
+  const diagnostics = new Map<string, ImportIssue>();
+  const report = (issue: ImportIssue) => diagnostics.set(JSON.stringify(issue), issue);
   const records: RecordInfo[] = [];
   const referencedIds = new Set(original.flatMap(line => {
     const match = linePattern.exec(line);
@@ -83,19 +93,19 @@ export function importGedcom(input: string): Genealogy {
   }
 
   if (!records.some(record => record.tag === 'INDI')) {
-    throw new Error(hasHeader ? 'This GEDCOM contains no individual records.' : 'This does not look like a GEDCOM file. Choose a .ged or .gedcom export.');
+    throw new GedcomImportError({ key: hasHeader ? 'noIndividuals' : 'notGedcom' });
   }
-  if (!hasHeader) diagnostics.add('The GEDCOM header is missing.');
-  if (!hasTrailer) diagnostics.add('The GEDCOM trailer is missing.');
-  if (skipped) diagnostics.add('Skipped malformed lines: ' + skipped);
+  if (!hasHeader) report({ key: 'missingHeader' });
+  if (!hasTrailer) report({ key: 'missingTrailer' });
+  if (skipped) report({ key: 'badLines', values: { count: skipped } });
 
   const registry = new Map<string, RecordInfo>();
   const ambiguous = new Set<string>();
   for (const record of records) {
-    if (!record.recordId && (record.tag === 'INDI' || record.tag === 'FAM')) diagnostics.add('A record is missing its GEDCOM identifier.');
+    if (!record.recordId && (record.tag === 'INDI' || record.tag === 'FAM')) report({ key: 'missingId' });
     if (registry.has(record.id)) {
       ambiguous.add(record.id);
-      diagnostics.add('Duplicate record identifier ' + record.id + '. References to it are ambiguous.');
+      report({ key: 'duplicateId', values: { id: record.id } });
     }
     registry.set(record.id, record);
   }
@@ -104,14 +114,14 @@ export function importGedcom(input: string): Genealogy {
   try {
     root = parser.parse(normalized.join('\n')).gedcom;
   } catch {
-    throw new Error('The GEDCOM structure could not be read. Try a fresh export from your genealogy program.');
+    throw new GedcomImportError({ key: 'badStructure' });
   }
   const header = first(root, 'HEAD');
   const version = field(first(header, 'GEDC'), 'VERS');
   const charset = field(header, 'CHAR');
-  if (charset?.toUpperCase() === 'ANSEL') throw new Error('This file declares ANSEL encoding. Export it as UTF-8 GEDCOM and try again.');
+  if (charset?.toUpperCase() === 'ANSEL') throw new GedcomImportError({ key: 'ansel' });
   if (version && version !== '5.5.1' && !/^7(?:\.|$)/.test(version)) {
-    diagnostics.add('GEDCOM ' + version + ' was opened with best-effort compatibility.');
+    report({ key: 'otherVersion', values: { version } });
   }
 
   const parsed = new Map<string, Common>();
@@ -122,7 +132,7 @@ export function importGedcom(input: string): Genealogy {
     if (id && !ambiguous.has(id)) {
       const record = registry.get(id);
       if (record && allowed.includes(record.tag)) return record;
-      diagnostics.add('Missing or invalid ' + allowed.join('/') + ' reference ' + id + '.');
+      report({ key: 'badReference', values: { type: allowed.join('/'), id } });
     }
   };
   const notes = (node: Common): Note[] => [...values(node, 'NOTE'), ...values(node, 'SNOTE')].map(note => {
@@ -197,5 +207,5 @@ export function importGedcom(input: string): Genealogy {
   const families = Array.from(familyMap.values(), ({ family, partners, children }) => ({
     ...family, partners: [...partners], children: [...children.values()],
   }));
-  return { people, families, version, diagnostics: [...diagnostics] };
+  return { people, families, version, diagnostics: [...diagnostics.values()] };
 }

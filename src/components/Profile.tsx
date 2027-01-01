@@ -2,12 +2,14 @@ import { ArrowUpRight, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { displayName, lifeYears, type Genealogy, type Person, type VitalEvent } from '../genealogy/model';
 import { relatives, type FamilyIndex } from '../genealogy/relationships';
-import { copy } from '../ui/strings';
+import { useViewer } from '../i18n/viewer';
+import { localizedYears } from '../i18n/records';
 import { Avatar } from './Avatar';
 
 type Props = { person: Person; data: Genealogy; index: FamilyIndex; close: () => void; onSelect: (id: string) => void };
 
 export function Profile({ person, data, index, close, onSelect }: Props) {
+  const { copy, locale } = useViewer();
   const family = relatives(index, person.id);
   const noteList = [...person.notes, ...person.birth.flatMap(event => event.notes), ...person.death.flatMap(event => event.notes)];
   const citations = [...person.sources, ...person.birth.flatMap(event => event.sources), ...person.death.flatMap(event => event.sources)];
@@ -16,7 +18,7 @@ export function Profile({ person, data, index, close, onSelect }: Props) {
 
   function eventRows(label: string, events: VitalEvent[]) {
     return events.map((event, index) => <div className="vital" key={index}><dt>{label}</dt>
-      <dd>{event.date || event.place ? <>{event.date && <span>{event.date}</span>}{event.place && <span>{event.place}</span>}</> : 'Recorded'}</dd>
+      <dd>{event.date || event.place ? <>{event.date && <span>{event.date}</span>}{event.place && <span>{event.place}</span>}</> : copy.recorded}</dd>
     </div>);
   }
 
@@ -28,8 +30,8 @@ export function Profile({ person, data, index, close, onSelect }: Props) {
     <div className="profile-scroll" key={person.id}>
       <div className="profile-identity">
         <Avatar id={person.id} />
-        <div><h2>{displayName(person)}</h2>
-          <p className="mono">{[lifeYears(person), person.recordId].filter(Boolean).join('  ·  ')}</p></div>
+        <div><h2 tabIndex={-1} data-profile-heading>{displayName(person, copy.unnamed)}</h2>
+          <p className="mono">{[localizedYears(lifeYears(person), locale), person.recordId].filter(Boolean).join('  ·  ')}</p></div>
       </div>
       {hasEvents && <dl className="vitals">{eventRows(copy.birth, person.birth)}{eventRows(copy.death, person.death)}</dl>}
       {person.names.length > 1 && <section><h3>{copy.names}</h3><ul>{person.names.slice(1).map((name, i) => <li key={i}>{name.full}</li>)}</ul></section>}
@@ -38,9 +40,12 @@ export function Profile({ person, data, index, close, onSelect }: Props) {
         <ul className="relative-list">{family[section].map(({ person: id, link }, index) => {
           const relative = data.people.get(id);
           if (!relative) return null;
-          return <li key={id + index}><button onClick={() => onSelect(id)}>
+          return <li key={id + index}><button onClick={event => {
+            onSelect(id);
+            if (event.detail === 0) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-profile-heading]')?.focus());
+          }}>
             <Avatar id={relative.id} />
-            <span><strong>{displayName(relative)}</strong>
+            <span><strong>{displayName(relative, copy.unnamed)}</strong>
               {(link?.pedigree || link?.status) && <small>{[link.pedigree, link.status].filter(Boolean).join(' · ')}</small>}
             </span><ArrowUpRight size={14} />
           </button></li>;

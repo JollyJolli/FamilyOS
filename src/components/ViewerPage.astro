@@ -1,0 +1,13 @@
+---
+import Document from './Document.astro';
+import { FamilyOS } from './FamilyOS';
+import { demoPreview } from '../site/viewer-loader';
+import { viewerMeta, viewerSchema } from '../site/meta';
+import type { Locale } from '../i18n/locale';
+
+const { page, locale = 'en' } = Astro.props as { page: 'home' | 'app'; locale?: Locale };
+const preview = await demoPreview();
+---
+<Document {...viewerMeta(page, locale)} schema={page === 'home' ? viewerSchema(Astro.site!, locale) : undefined}>
+  <FamilyOS client:load initialPage={page} initialLocale={locale} {preview} site={Astro.site!.origin} />
+</Document>

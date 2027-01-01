@@ -1,5 +1,8 @@
 import { CARD_H, CARD_W, GENERATION_STEP, GROUP_HEADER, type Rect, type TreeLayout } from '../genealogy/layout';
-import { branchColors, cream, ink, lime, purple } from '../ui/palette';
+import { cream, ink, lime, purple, type BranchPalette } from '../ui/palette';
+import { format, type messages } from '../i18n/messages';
+import { localizedYears } from '../i18n/records';
+import type { Locale } from '../i18n/locale';
 
 export type CameraTransform = { x: number; y: number; k: number };
 
@@ -47,7 +50,8 @@ export type Highlight = { person: string; relatives: ReadonlySet<string> };
 
 type Stroke = { path: Path2D; color: string; width: number; dashed: boolean };
 
-function drawEdges(c: CanvasRenderingContext2D, layout: TreeLayout, view: Rect, scale: number, line: number, person?: string) {
+function drawEdges(c: CanvasRenderingContext2D, layout: TreeLayout, view: Rect, scale: number, line: number,
+  branchColors: BranchPalette, contrast: boolean, person?: string) {
   const batches = new Map<string, Stroke>();
   const markers = new Map<string, Path2D>();
   for (const edge of layout.edges) {
@@ -58,20 +62,22 @@ function drawEdges(c: CanvasRenderingContext2D, layout: TreeLayout, view: Rect, 
     const key = (active ? 'active' : partner ? 'partner' + group : 'child') + (edge.qualified ? '-dashed' : '');
     let batch = batches.get(key);
     if (!batch) {
-      batch = { path: new Path2D(), color: active ? purple : partner ? branchColors[group].line : '#554c66',
+      batch = { path: new Path2D(), color: active ? purple : partner ? branchColors[group].line : contrast ? ink : '#554c66',
         width: active ? line * 2.1 : partner ? line * 1.6 : line, dashed: edge.qualified };
       batches.set(key, batch);
     }
     const [a, b] = edge.points;
     batch.path.moveTo(a.x, a.y);
     for (let i = 1; i < edge.points.length; i++) batch.path.lineTo(edge.points[i].x, edge.points[i].y);
-    if (partner && scale >= .34 && edge.points.length === 2) {
+    if (partner && scale >= .34 && (edge.points.length === 2 || edge.points.length === 4)) {
       const dots = markers.get(batch.color) ?? new Path2D();
-      const x = (a.x + b.x) / 2;
-      dots.moveTo(x - 4, a.y);
-      dots.lineTo(x, a.y - 4);
-      dots.lineTo(x + 4, a.y);
-      dots.lineTo(x, a.y + 4);
+      const start = edge.points.length === 2 ? a : b;
+      const end = edge.points.length === 2 ? b : edge.points[2];
+      const x = (start.x + end.x) / 2;
+      dots.moveTo(x - 4, start.y);
+      dots.lineTo(x, start.y - 4);
+      dots.lineTo(x + 4, start.y);
+      dots.lineTo(x, start.y + 4);
       dots.closePath();
       markers.set(batch.color, dots);
     }
@@ -94,7 +100,7 @@ function drawEdges(c: CanvasRenderingContext2D, layout: TreeLayout, view: Rect, 
 }
 
 function drawOverview(c: CanvasRenderingContext2D, layout: TreeLayout, view: Rect, scale: number,
-  highlight?: Highlight, hovered?: string) {
+  branchColors: BranchPalette, highlight?: Highlight, hovered?: string) {
   const batches = new Map<string, Path2D>();
   function add(color: string, x: number, y: number, w: number, h: number) {
     let path = batches.get(color);
@@ -118,9 +124,11 @@ function drawOverview(c: CanvasRenderingContext2D, layout: TreeLayout, view: Rec
   for (const [color, path] of batches) { c.fillStyle = color; c.fill(path); }
 }
 
+export type CanvasOptions = { copy: ReturnType<typeof messages>; locale: Locale; branchColors: BranchPalette; contrast: boolean; numbers: Intl.NumberFormat };
+
 export function paintTree(c: CanvasRenderingContext2D, layout: TreeLayout, t: CameraTransform,
   width: number, height: number, dpr: number, highlight: Highlight | undefined, hovered: string | undefined,
-  avatar: (id: string) => HTMLImageElement | undefined) {
+  avatar: (id: string) => HTMLImageElement | undefined, { copy, locale, branchColors, contrast, numbers }: CanvasOptions) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, width, height);
   c.translate(t.x, t.y);
@@ -145,7 +153,8 @@ export function paintTree(c: CanvasRenderingContext2D, layout: TreeLayout, t: Ca
     const badgeY = group.y + 5;
     const available = Math.min(group.x + group.w, view.x + view.w) - badgeX - 10 / t.k;
     if (available > 48 / t.k && badgeY >= view.y) {
-      const title = trimLabel(c, group.label + ' · ' + group.count, available - 24);
+      const name = group.count === 1 ? copy.isolated : group.surname ? format(copy.branchName, { name: group.surname }) : copy.familyBranch;
+      const title = trimLabel(c, name + ' · ' + numbers.format(group.count), available - 24);
       const badgeWidth = c.measureText(title).width + 24;
       rounded(c, badgeX, badgeY, badgeWidth, badgeSize + 13, 7, color.color);
       c.strokeStyle = ink;
@@ -159,13 +168,13 @@ export function paintTree(c: CanvasRenderingContext2D, layout: TreeLayout, t: Ca
       if (top + CARD_H < view.y || top > view.y + view.h) continue;
       c.font = '700 11px "JetBrains Mono Variable", monospace';
       c.fillStyle = color.line;
-      c.fillText('G' + (group.generationRows[row] + 1), group.x + 10, top + CARD_H / 2, 27);
+      c.fillText(format(copy.generation, { count: group.generationRows[row] + 1 }), group.x + 10, top + CARD_H / 2, 27);
     }
   }
 
-  drawEdges(c, layout, view, t.k, line, highlight?.person);
+  drawEdges(c, layout, view, t.k, line, branchColors, contrast, highlight?.person);
   if (!label) {
-    drawOverview(c, layout, view, t.k, highlight, hovered);
+    drawOverview(c, layout, view, t.k, branchColors, highlight, hovered);
     return;
   }
 
@@ -200,13 +209,13 @@ export function paintTree(c: CanvasRenderingContext2D, layout: TreeLayout, t: Ca
     c.fillStyle = ink;
     c.font = '700 ' + (detail ? 17 : 22) + 'px "Space Grotesk Variable", sans-serif';
     const nameWidth = CARD_W - offset - 11;
-    const lines = cardLabel(c, node.name, nameWidth);
+    const lines = cardLabel(c, node.name || copy.unnamed, nameWidth);
     const nameY = node.years && detail ? (lines.length === 1 ? 34 : 24) : (lines.length === 1 ? 44 : 34);
     lines.forEach((line, index) => c.fillText(line, x + offset, y + nameY + index * 18));
     if (detail && node.years) {
       c.fillStyle = '#463b55';
       c.font = '700 11px "JetBrains Mono Variable", monospace';
-      c.fillText(node.years, x + offset, y + (lines.length === 1 ? 56 : 64), nameWidth);
+      c.fillText(localizedYears(node.years, locale), x + offset, y + (lines.length === 1 ? 56 : 64), nameWidth);
     }
   }
 }

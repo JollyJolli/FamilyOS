@@ -1,0 +1,82 @@
+---
+import PublicPage from './PublicPage.astro';
+import { breadcrumbs } from '../site/meta';
+import { directory } from '../site/guides';
+import { messages } from '../i18n/messages';
+import { languageTags, localPath, type Locale } from '../i18n/locale';
+
+const { locale = 'en' } = Astro.props as { locale?: Locale };
+const copy = messages(locale);
+const guides = await directory(locale);
+const path = '/guides';
+const title = (locale === 'en' ? 'GEDCOM Guides' : copy.guideHeading) + ' · FamilyOS';
+const description = copy.guideDescription;
+const url = (path: string) => new URL(localPath(locale, path), Astro.site).href;
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'CollectionPage', name: copy.guideHeading, description, inLanguage: languageTags[locale], url: url(path),
+      mainEntity: { '@type': 'ItemList', itemListElement: guides.map((guide, index) => ({
+        '@type': 'ListItem', position: index + 1, name: guide.data.title, url: url(path + '/' + guide.slug),
+      })) } },
+    breadcrumbs(Astro.site!, [{ name: copy.home, path: '/' }, { name: copy.guides, path }], locale),
+  ],
+};
+---
+<PublicPage {title} {description} {path} {schema} {locale} section="guides">
+  <section class="public-hero">
+    <div>
+      <h1>{copy.guideHeading}</h1>
+      <p>{copy.guideIntro}</p>
+      <div class="public-actions">
+        <a class="button primary" href={localPath(locale, '/app')}>{copy.open} <span aria-hidden="true">↗</span></a>
+        <a class="button secondary" href="/samples/harborwick.ged" download="harborwick.ged">{copy.downloadSample} <span aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+    <img src="/mascot-guide.svg" width="184" height="152" alt="" />
+  </section>
+  <section class="guides-directory" aria-labelledby="browse-guides">
+    <div class="directory-tools">
+      <h2 id="browse-guides">{copy.browseGuides}</h2>
+      <div class="guide-search" hidden>
+        <label class="sr-only" for="guide-query">{copy.searchGuides}</label>
+        <input id="guide-query" type="search" placeholder={copy.searchGuides + '…'} aria-controls="guide-list" />
+      </div>
+    </div>
+    <p id="guide-count" class="sr-only" role="status" data-one={copy.guideFound} data-many={copy.guidesFound}></p>
+    <ul class="guide-grid" id="guide-list">
+      {guides.map(({ slug, data }) => <li data-guide-search={[data.title, data.description, copy[data.category], ...data.keywords].join(' ')}>
+        <a class="guide-card" href={localPath(locale, '/guides/' + slug)}>
+          <span class="guide-label mono" data-category={data.category}>{copy[data.category]}</span>
+          <h3>{data.title}</h3>
+          <p>{data.description}</p>
+          <span class="guide-arrow" aria-hidden="true">↗</span>
+        </a>
+      </li>)}
+    </ul>
+    <p class="guide-empty" id="guide-empty" hidden>{copy.noGuides}</p>
+  </section>
+</PublicPage>
+<script>
+  import { format } from '../i18n/messages';
+  const search = document.querySelector<HTMLInputElement>('#guide-query');
+  const cards = [...document.querySelectorAll<HTMLLIElement>('[data-guide-search]')];
+  const status = document.querySelector<HTMLElement>('#guide-count');
+  const empty = document.querySelector<HTMLElement>('#guide-empty');
+  const fold = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  if (search && empty && status) {
+    search.parentElement!.hidden = false;
+    const entries = cards.map(card => ({ card, text: fold(card.dataset.guideSearch ?? '') }));
+    search.addEventListener('input', () => {
+      const terms = fold(search.value).trim().split(/\s+/);
+      let count = 0;
+      for (const { card, text } of entries) {
+        const match = terms.every(term => text.includes(term));
+        card.hidden = !match;
+        if (match) count++;
+      }
+      empty.hidden = count !== 0;
+      status.textContent = format((count === 1 ? status.dataset.one : status.dataset.many)!, { count });
+    });
+  }
+</script>

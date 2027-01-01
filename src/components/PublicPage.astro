@@ -4,18 +4,50 @@ import { PublicNav } from './PublicNav';
 import { PublicFooter } from './PublicFooter';
 import '../styles/public.css';
 import type { PageMeta } from '../site/meta';
+import { messages } from '../i18n/messages';
 
 interface Props extends PageMeta {
   schema?: object;
   section?: 'guides';
 }
-const { section, ...head } = Astro.props;
+const { section, locale = 'en', ...head } = Astro.props;
+const copy = messages(locale);
 ---
-<Document {...head}>
+<Document {...head} {locale}>
   <div class="public-page">
-    <a class="skip-link" href="#main-content">Skip to content</a>
-    <PublicNav open section={section} />
+    <a class="skip-link" href="#main-content">{copy.skip}</a>
+    <PublicNav open {section} {locale} path={head.path} />
     <main class="public-main shell" id="main-content" tabindex="-1"><slot /></main>
-    <PublicFooter />
+    <PublicFooter {locale} />
+    <aside class="language-suggestion" id="public-language-suggestion" data-path={head.path} aria-label={copy.language} hidden>
+      <p></p><a class="button primary" href="/"></a>
+      <button type="button" class="button secondary">{copy.dismiss}</button>
+    </aside>
   </div>
 </Document>
+<script>
+  import { isLocale, languageNames, languageTags, localPath, preferredLocale } from '../i18n/locale';
+  import { format, messages } from '../i18n/messages';
+  import { readPreferences, writePreferences } from '../ui/settings';
+
+  document.addEventListener('click', event => {
+    const link = (event.target as Element | null)?.closest<HTMLElement>('[data-preferred-language]');
+    const language = link?.dataset.preferredLanguage;
+    if (isLocale(language)) writePreferences({ ...readPreferences(), language });
+  });
+  const suggestion = document.querySelector<HTMLElement>('#public-language-suggestion');
+  const language = readPreferences().language ?? preferredLocale(navigator.languages);
+  if (suggestion && document.documentElement.lang === 'en' && language !== 'en') {
+    const action = suggestion.querySelector('a')!;
+    action.href = localPath(language, suggestion.dataset.path ?? '/');
+    action.textContent = languageNames[language];
+    action.lang = languageTags[language];
+    action.addEventListener('click', () => writePreferences({ ...readPreferences(), language }));
+    suggestion.querySelector('p')!.textContent = format(messages('en').languagePrompt, { language: languageNames[language] });
+    suggestion.querySelector('button')?.addEventListener('click', () => {
+      writePreferences({ ...readPreferences(), language: 'en' });
+      suggestion.hidden = true;
+    });
+    suggestion.hidden = false;
+  }
+</script>

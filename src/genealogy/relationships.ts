@@ -35,10 +35,10 @@ export function relatives(index: FamilyIndex, id: string) {
 
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function createSearch(data: Genealogy) {
+export function createSearch(data: Genealogy, locale = 'en', unnamed = 'Unnamed person') {
   const entries = Array.from(data.people.values(), person => ({
-    person, text: fold(person.names.flatMap(name => [name.full, name.surname ?? '']).join(' ') || displayName(person)),
-  })).sort((a, b) => displayName(a.person).localeCompare(displayName(b.person), 'en'));
+    person, text: fold(person.names.flatMap(name => [name.full, name.surname ?? '']).join(' ') || displayName(person, unnamed)),
+  })).sort((a, b) => displayName(a.person, unnamed).localeCompare(displayName(b.person, unnamed), locale));
   return (input: string): Person[] => {
     const terms = fold(input).trim().split(/\s+/);
     return entries.filter(item => terms.every(term => item.text.includes(term))).map(item => item.person);

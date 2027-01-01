@@ -1,16 +1,19 @@
 import { useLayoutEffect, useRef } from 'react';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
+import { useViewer } from '../i18n/viewer';
+import { format } from '../i18n/messages';
 
 export const tourSteps = [
-  { target: 'search', title: 'Find a person', text: 'Search across every branch by name or surname. Try Mara Vale and choose a result to fly to their card.' },
-  { target: 'zoom', title: 'See the details', text: 'Use plus and minus to zoom. The lime Fit button brings every branch back into view.' },
-  { target: 'profile', title: 'Follow a relative', text: 'A person’s profile shows recorded dates, places and immediate relatives. Choose a relative to jump to them.' },
-  { target: 'minimap', title: 'Get your bearings', text: 'The purple rectangle shows your current view. Tap or drag anywhere on the minimap to move there.' },
-  { target: 'family', title: 'Focus on a family', text: 'Focus family fits the selected person and their immediate relatives. Their cards are outlined in purple.' },
-  { target: 'history', title: 'Retrace your steps', text: 'The arrows revisit people, family views and the overview within this file. Fit returns to the complete tree.' },
+  { target: 'search', title: 'search', text: 'tourSearch' },
+  { target: 'zoom', title: 'tourZoomTitle', text: 'tourZoom' },
+  { target: 'profile', title: 'tourProfileTitle', text: 'tourProfile' },
+  { target: 'minimap', title: 'tourMapTitle', text: 'tourMap' },
+  { target: 'family', title: 'tourFamilyTitle', text: 'tourFamily' },
+  { target: 'history', title: 'tourHistoryTitle', text: 'tourHistory' },
 ] as const;
 
 export function WorkspaceTour({ step, move, close }: { step: number; move: (step: number) => void; close: () => void }) {
+  const { copy } = useViewer();
   const item = tourSteps[step];
   const root = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -65,18 +68,18 @@ export function WorkspaceTour({ step, move, close }: { step: number; move: (step
   return <div className="tour-layer" ref={root}>
     <div className="tour-highlight" aria-hidden="true" ref={mask} />
     <div className="tour-tooltip" role="dialog" aria-labelledby="tour-title" aria-describedby="tour-text" ref={bubble}>
-      <div className="tour-top"><p className="mono">Demo tour · {step + 1} of {tourSteps.length}</p>
-        <button className="icon-button" type="button" onClick={close} aria-label="Skip tour"><X size={16} /></button>
+      <div className="tour-top"><p className="mono">{format(copy.tourProgress, { step: step + 1, total: tourSteps.length })}</p>
+        <button className="icon-button" type="button" onClick={close} aria-label={copy.skipTour}><X size={16} /></button>
       </div>
       <div className="tour-copy">
         <img src="/mascot-tour.svg" alt="" width="54" height="45" />
-        <div><h2 id="tour-title" tabIndex={-1} ref={heading}>{item.title}</h2><p id="tour-text">{item.text}</p></div>
+        <div><h2 id="tour-title" tabIndex={-1} ref={heading}>{copy[item.title]}</h2><p id="tour-text">{copy[item.text]}</p></div>
       </div>
       <div className="tour-actions">
-        <button className="button secondary" disabled={step === 0} onClick={() => move(step - 1)}><ArrowLeft size={15} /> Back</button>
+        <button className="button secondary" disabled={step === 0} onClick={() => move(step - 1)}><ArrowLeft size={15} /> {copy.goBack}</button>
         {step + 1 < tourSteps.length
-          ? <button className="button primary" onClick={() => move(step + 1)}>Next <ArrowRight size={15} /></button>
-          : <button className="button primary" onClick={close}>Finish tour</button>}
+          ? <button className="button primary" onClick={() => move(step + 1)}>{copy.next} <ArrowRight size={15} /></button>
+          : <button className="button primary" onClick={close}>{copy.finishTour}</button>}
       </div>
     </div>
   </div>;

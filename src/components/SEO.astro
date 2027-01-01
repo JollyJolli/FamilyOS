@@ -1,22 +1,26 @@
 ---
-import { siteName, socialAlt, socialPath, type PageMeta } from '../site/meta';
+import { alternateLinks, siteName, socialPath, type PageMeta } from '../site/meta';
+import { localPath, socialLocales } from '../i18n/locale';
+import { messages } from '../i18n/messages';
 
 interface Props extends PageMeta {
   schema?: object;
 }
 
-const { path, title, description, noindex, type = 'website', schema } = Astro.props;
-const canonical = new URL(path, Astro.site).href;
+const { path, title, description, noindex, type = 'website', schema, locale = 'en' } = Astro.props;
+const canonical = new URL(localPath(locale, path), Astro.site).href;
+const { socialAlt } = messages(locale);
 const image = new URL(socialPath, Astro.site).href;
 const json = schema ? JSON.stringify(schema).replaceAll('<', '\\u003c') : '';
 ---
 <title>{title}</title>
 <meta name="description" content={description} />
 <link rel="canonical" href={canonical} />
+{alternateLinks(path, Astro.site!).map(({ lang, url }) => <link rel="alternate" hreflang={lang} href={url} />)}
 <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow'} />
 <meta property="og:site_name" content={siteName} />
 <meta property="og:type" content={type} />
-<meta property="og:locale" content="en_US" />
+<meta property="og:locale" content={socialLocales[locale]} />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
 <meta property="og:url" content={canonical} />

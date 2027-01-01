@@ -1,7 +1,7 @@
 import { forwardRef, useMemo, type PointerEvent } from 'react';
 import { CARD_H, CARD_W, type TreeLayout } from '../genealogy/layout';
-import { branchColors } from '../ui/palette';
-import { copy } from '../ui/strings';
+import { treePalette } from '../ui/palette';
+import { useViewer } from '../i18n/viewer';
 
 export const MAP_WIDTH = 146;
 export const MAP_HEIGHT = 78;
@@ -13,6 +13,8 @@ export function minimapTransform(layout: TreeLayout) {
 
 type Props = { layout: TreeLayout; jump: (x: number, y: number) => void; pan: (x: number, y: number) => void };
 export const Minimap = forwardRef<SVGRectElement, Props>(function Minimap({ layout, jump, pan }, viewport) {
+  const { copy, prefs } = useViewer();
+  const branchColors = useMemo(() => treePalette(prefs.colorblind, prefs.contrast), [prefs.colorblind, prefs.contrast]);
   const { k, x, y } = useMemo(() => minimapTransform(layout), [layout]);
   const drawings = useMemo(() => {
     const paths = branchColors.map(() => '');
@@ -20,7 +22,7 @@ export const Minimap = forwardRef<SVGRectElement, Props>(function Minimap({ layo
       paths[node.group % paths.length] += 'M' + node.x + ' ' + node.y + 'h' + CARD_W + 'v' + CARD_H + 'h-' + CARD_W + 'Z';
     }
     return paths;
-  }, [layout]);
+  }, [layout, branchColors]);
 
   function move(event: PointerEvent<HTMLButtonElement>) {
     const svg = event.currentTarget.querySelector('svg')!;

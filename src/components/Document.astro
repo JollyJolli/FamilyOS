@@ -5,13 +5,14 @@ import latinFont from '@fontsource-variable/space-grotesk/files/space-grotesk-la
 import '../styles/global.css';
 import SEO from './SEO.astro';
 import type { PageMeta } from '../site/meta';
+import { languageTags } from '../i18n/locale';
 
 interface Props extends PageMeta {
   schema?: object;
 }
 ---
 <!doctype html>
-<html lang="en">
+<html lang={languageTags[Astro.props.locale ?? 'en']}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -23,3 +24,7 @@ interface Props extends PageMeta {
   </head>
   <body><slot /></body>
 </html>
+<script>
+  import { applyAppearance, readPreferences } from '../ui/settings';
+  applyAppearance(readPreferences());
+</script>

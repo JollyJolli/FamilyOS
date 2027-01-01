@@ -13,7 +13,7 @@ type Point = { x: number; y: number };
 export type Rect = Point & { w: number; h: number };
 export type TreeNode = Point & { id: string; name: string; years: string; group: number };
 export type TreeEdge = { ids: string[]; kind: 'partner' | 'child'; qualified: boolean; points: Point[]; bounds: Rect };
-export type TreeGroup = Rect & { count: number; label: string; generations: number; generationRows: number[] };
+export type TreeGroup = Rect & { count: number; surname: string; generations: number; generationRows: number[] };
 export interface TreeLayout {
   nodes: Map<string, TreeNode>;
   edges: TreeEdge[];
@@ -207,8 +207,7 @@ export function layoutTree(data: Genealogy): TreeLayout {
     }
     let name = '', most = 0;
     for (const [surname, count] of surnames) if (count > most) { name = surname; most = count; }
-    const label = members.length === 1 ? 'Isolated record' : name ? name + ' branch' : 'Family branch';
-    return { members, label, generations: order.at(-1)![0] + 1, generationRows: lanes.map(lane => lane.rank),
+    return { members, surname: name, generations: order.at(-1)![0] + 1, generationRows: lanes.map(lane => lane.rank),
       w: actualWidth + PADDING * 2, h: (lanes.length - 1) * GENERATION_STEP + CARD_H + GROUP_HEADER + PADDING / 2 };
   }).sort((a, b) => b.h - a.h || b.w - a.w);
 
@@ -220,7 +219,7 @@ export function layoutTree(data: Genealogy): TreeLayout {
   const groupOf = new Map<string, number>();
   const packed = boxes.map((box, group) => {
     if (x && x + box.w > shelf) { x = 0; y += shelfHeight + GAP; shelfHeight = 0; }
-    const rect = { x, y, w: box.w, h: box.h, count: box.members.length, label: box.label,
+    const rect = { x, y, w: box.w, h: box.h, count: box.members.length, surname: box.surname,
       generations: box.generations, generationRows: box.generationRows };
     for (const id of box.members) {
       const point = positions.get(id)!;
@@ -288,7 +287,7 @@ export function layoutTree(data: Genealogy): TreeLayout {
   }
 
   const nodes = new Map(Array.from(data.people, ([id, person]) => [id, {
-    ...positions.get(id)!, id, name: displayName(person), years: lifeYears(person),
+    ...positions.get(id)!, id, name: displayName(person, ''), years: lifeYears(person),
     group: groupOf.get(id)!,
   }]));
   return { nodes, edges, groups: packed, bounds, cyclic };
