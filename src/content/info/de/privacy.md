@@ -10,6 +10,8 @@ Das Original und heruntergeladene Kopien bleiben am gewählten Speicherort. Schl
 
 ## Was die Hosting-Dienste sehen können
 
-Beim Besuch werden Seiten, Schriften, Skripte und Bilder angefragt. Der Hosting- oder Auslieferungsdienst kann gewöhnliche Anfragedaten wie URL, IP-Adresse, Browserinformationen und Zeitpunkt sehen. FamilyOS verwendet keine Konten, Webanalyse, Werbetracker oder Tracking-Cookies. Der Anbieter entscheidet über seine eigenen Protokolle und Aufbewahrungsfristen.
+Beim Besuch werden Seiten, Schriften, Skripte und Bilder angefragt. Der Hosting- oder Auslieferungsdienst kann gewöhnliche Anfragedaten wie URL, IP-Adresse, Browserinformationen und Zeitpunkt sehen. FamilyOS verwendet keine Konten, Werbetracker oder Tracking-Cookies. Der Anbieter entscheidet über seine eigenen Protokolle und Aufbewahrungsfristen.
+
+Auf der Live-Website misst Vercel Web Analytics die Aufrufe öffentlicher Seiten ohne Cookies. Die übermittelten Seiten-URLs enthalten keine Abfrageparameter oder Fragmente. Der Arbeitsbereich sendet keine Analysedaten, auch wenn du ihn von der Startseite aus öffnest. GEDCOM-Inhalte, Dateinamen, Suchanfragen und Profile werden nie an den Analysedienst übermittelt.
 
 Für externe Dienste gelten deren eigene Datenschutzregeln. Der Download der fiktiven Beispieldatei ist eine gewöhnliche Anfrage und enthält keine Informationen über deinen Stammbaum.

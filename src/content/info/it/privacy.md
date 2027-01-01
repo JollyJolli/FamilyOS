@@ -10,6 +10,8 @@ Originale e copie scaricate restano dove li hai salvati. Su un dispositivo condi
 
 ## Che cosa può vedere l’hosting
 
-Una visita richiede pagine, font, script e immagini. Il fornitore di hosting o distribuzione può vedere i normali dati della richiesta, come URL, indirizzo IP, informazioni sul browser e ora. FamilyOS non usa account, strumenti di analisi, tracciatori pubblicitari o cookie di tracciamento. Il fornitore gestisce i propri log e i tempi di conservazione.
+Una visita richiede pagine, font, script e immagini. Il fornitore di hosting o distribuzione può vedere i normali dati della richiesta, come URL, indirizzo IP, informazioni sul browser e ora. FamilyOS non usa account, tracciatori pubblicitari o cookie di tracciamento. Il fornitore gestisce i propri log e i tempi di conservazione.
+
+Sul sito in produzione, Vercel Web Analytics misura le visite alle pagine pubbliche senza usare cookie. Gli URL inviati escludono i parametri di query e i frammenti. L’area di lavoro non invia dati di analisi, anche quando la apri dalla pagina iniziale. Il contenuto dei file GEDCOM, i nomi dei file, le ricerche e i profili non vengono mai trasmessi al servizio di analisi.
 
 I servizi esterni hanno regole proprie. Scaricare l’esempio di fantasia è una normale richiesta che non include dati del tuo albero.

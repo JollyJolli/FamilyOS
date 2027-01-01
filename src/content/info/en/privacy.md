@@ -10,6 +10,8 @@ Your original and any downloaded copies remain wherever you saved them. Close an
 
 ## What the website host can see
 
-Visiting requests pages, fonts, scripts, and images. The host or delivery provider may see ordinary request details such as the URL, IP address, browser details, and time. FamilyOS has no accounts, analytics, advertising trackers, or tracking cookies. The host controls its own logs and retention.
+Visiting requests pages, fonts, scripts, and images. The host or delivery provider may see ordinary request details such as the URL, IP address, browser details, and time. FamilyOS has no accounts, advertising trackers, or tracking cookies. The host controls its own logs and retention.
+
+In production, Vercel Web Analytics measures visits to public pages without cookies. Analytics page URLs exclude query parameters and fragments. The workspace sends no analytics, including when opened from the landing page. GEDCOM contents, filenames, searches, and profiles never go to analytics.
 
 External services have their own privacy practices. Downloading the fictional sample is an ordinary request and includes no information about your tree.

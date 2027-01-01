@@ -10,6 +10,8 @@ L’original et les copies téléchargées restent à leur emplacement. Sur un a
 
 ## Ce que l’hébergeur peut voir
 
-En visitant le site, le navigateur demande des pages, polices, scripts et images. L’hébergeur ou le service de diffusion peut voir les informations habituelles d’une requête, comme l’URL, l’adresse IP, le navigateur et l’heure. FamilyOS ne propose pas de comptes et n’utilise ni mesure d’audience, ni traqueurs publicitaires, ni cookies de suivi. L’hébergeur gère ses propres journaux et leur durée de conservation.
+En visitant le site, le navigateur demande des pages, polices, scripts et images. L’hébergeur ou le service de diffusion peut voir les informations habituelles d’une requête, comme l’URL, l’adresse IP, le navigateur et l’heure. FamilyOS ne propose pas de comptes et n’utilise ni traqueurs publicitaires ni cookies de suivi. L’hébergeur gère ses propres journaux et leur durée de conservation.
+
+Sur le site en production, Vercel Web Analytics mesure les visites des pages publiques sans utiliser de cookies. Les URL transmises à ce service excluent les paramètres de requête et les fragments. L’espace de travail n’envoie aucune donnée de mesure d’audience, même quand tu l’ouvres depuis la page d’accueil. Le contenu des fichiers GEDCOM, leurs noms, les recherches et les profils ne sont jamais transmis à ce service.
 
 Les services externes appliquent leurs propres pratiques. Le téléchargement de l’exemple fictif est une requête ordinaire qui ne contient aucune information sur ton arbre.

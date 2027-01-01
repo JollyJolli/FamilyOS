@@ -10,6 +10,8 @@ O original e as cópias baixadas ficam onde você os salvou. Em um dispositivo c
 
 ## O que a hospedagem pode ver
 
-Ao visitar o site, o navegador solicita páginas, fontes, scripts e imagens. A hospedagem ou o provedor de distribuição pode ver dados comuns da requisição, como URL, endereço IP, dados do navegador e horário. O FamilyOS não tem contas, ferramentas de análise, rastreadores de publicidade ou cookies de rastreamento. O provedor controla os próprios registros e prazos de retenção.
+Ao visitar o site, o navegador solicita páginas, fontes, scripts e imagens. A hospedagem ou o provedor de distribuição pode ver dados comuns da requisição, como URL, endereço IP, dados do navegador e horário. O FamilyOS não tem contas, rastreadores de publicidade nem cookies de rastreamento. O provedor controla os próprios registros e prazos de retenção.
+
+No site em produção, o Vercel Web Analytics mede as visitas às páginas públicas sem usar cookies. As URLs enviadas ao serviço excluem parâmetros de consulta e fragmentos. A área de trabalho não envia dados de análise, mesmo quando você a abre a partir da página inicial. O conteúdo dos arquivos GEDCOM, os nomes de arquivos, as buscas e os perfis nunca são enviados ao serviço de análise.
 
 Serviços externos seguem suas próprias regras de privacidade. Baixar o exemplo fictício é uma requisição normal e não inclui dados da sua árvore.

@@ -21,7 +21,7 @@ Both screenshots show the fictional Harborwick demo.
 
 ## Your file stays local
 
-FamilyOS reads your GEDCOM in browser memory. There’s no upload, account, or analytics. Closing or replacing a tree clears the workspace’s copy, and your original file stays intact. Notes and citations are displayed as text, and the viewer leaves linked media unopened. [Read the privacy page](https://familyos.formen.cc/privacy).
+FamilyOS reads your GEDCOM in browser memory. There’s no upload or account. Closing or replacing a tree clears the workspace’s copy, and your original file stays intact. Notes and citations are displayed as text, and the viewer leaves linked media unopened. In Vercel production builds, Vercel Web Analytics measures public page visits without cookies. Page URLs exclude query strings and fragments. Workspace visits (including in-page navigation), filenames, GEDCOM contents, searches, and profiles are excluded. Enable Web Analytics in the Vercel project before deploying. [Read the privacy page](https://familyos.formen.cc/privacy).
 
 ## Run locally
 

@@ -10,6 +10,8 @@ El original y las descargas permanecen donde los guardaste. En un dispositivo co
 
 ## Qué puede ver el alojamiento
 
-Al visitar el sitio se solicitan páginas, fuentes, scripts e imágenes. El alojamiento o proveedor de distribución puede ver datos ordinarios de la solicitud, como la URL, dirección IP, detalles del navegador y hora. FamilyOS no tiene cuentas, analítica, rastreadores publicitarios ni cookies de seguimiento. El proveedor controla sus propios registros y su conservación.
+Al visitar el sitio se solicitan páginas, fuentes, scripts e imágenes. El alojamiento o proveedor de distribución puede ver datos ordinarios de la solicitud, como la URL, dirección IP, detalles del navegador y hora. FamilyOS no tiene cuentas, rastreadores publicitarios ni cookies de seguimiento. El proveedor controla sus propios registros y su conservación.
+
+En producción, Vercel Web Analytics mide las visitas a las páginas públicas sin usar cookies. Las URL de analítica excluyen los parámetros de consulta y los fragmentos. El espacio de trabajo no envía datos de analítica, incluso si se abre desde la página de inicio. El contenido de los GEDCOM, los nombres de archivo, las búsquedas y los perfiles nunca se envían al servicio de analítica.
 
 Los servicios externos aplican sus propias prácticas. Descargar el ejemplo ficticio es una solicitud normal y no incluye información sobre tu árbol.

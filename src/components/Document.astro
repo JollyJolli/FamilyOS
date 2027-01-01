@@ -6,10 +6,13 @@ import '../styles/global.css';
 import SEO from './SEO.astro';
 import type { PageMeta } from '../site/meta';
 import { languageTags } from '../i18n/locale';
+import { publicAnalyticsPath } from '../site/analytics';
 
 interface Props extends PageMeta {
   schema?: object;
 }
+const analytics = import.meta.env.PROD && process.env.VERCEL_ENV === 'production'
+  && publicAnalyticsPath(Astro.url.pathname);
 ---
 <!doctype html>
 <html lang={languageTags[Astro.props.locale ?? 'en']}>
@@ -17,14 +20,36 @@ interface Props extends PageMeta {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#eee8ff" />
+    {analytics && <meta name="referrer" content="no-referrer" />}
     <link rel="preload" href={latinFont} as="font" type="font/woff2" crossorigin="anonymous" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <SEO {...Astro.props} />
   </head>
-  <body><slot /></body>
+  <body>
+    <slot />
+    {analytics && <span hidden data-public-analytics></span>}
+  </body>
 </html>
 <script>
   import { applyAppearance, readPreferences } from '../ui/settings';
   applyAppearance(readPreferences());
+</script>
+<script>
+  import { publicAnalyticsPath, sanitizePageView } from '../site/analytics';
+
+  const location = new URL(window.location.href);
+  if (document.querySelector('[data-public-analytics]') && publicAnalyticsPath(location.pathname)) {
+    void import('@vercel/analytics').then(({ inject, pageview }) => {
+      if (window.location.pathname !== location.pathname) return;
+      inject({
+        framework: 'astro',
+        mode: 'production',
+        disableAutoTrack: true,
+        basePath: import.meta.env.PUBLIC_VERCEL_OBSERVABILITY_BASEPATH,
+        beforeSend: event => sanitizePageView(event, new URL(window.location.href)),
+      }, import.meta.env.PUBLIC_VERCEL_OBSERVABILITY_CLIENT_CONFIG);
+      pageview({ path: location.pathname });
+    });
+  }
 </script>

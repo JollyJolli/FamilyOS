@@ -5,6 +5,7 @@
     "@fontsource-variable/space-grotesk": "^6.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@treeviz/gedcom-parser": "^2.1.51",
+    "@vercel/analytics": "^2.0.1",
     "astro": "^7.5.4",
     "d3-selection": "^3.0.1",
     "d3-transition": "^3.0.2",
