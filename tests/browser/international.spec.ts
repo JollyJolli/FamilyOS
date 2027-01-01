@@ -164,7 +164,9 @@ test('checks shortcuts, high contrast, reduced motion and axe on desktop', async
   await expect(page.locator('html')).toHaveAttribute('data-text-size', 'larger');
   await page.keyboard.press('?');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  const previousZoom = await page.locator('output').textContent();
   await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(page.locator('output')).not.toHaveText(previousZoom!);
   const zoom = await page.locator('output').textContent();
   await page.locator('canvas').press('-');
   await expect(page.locator('output')).toHaveText(zoom!);

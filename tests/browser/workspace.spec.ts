@@ -280,4 +280,6 @@ test('fits and explores a single connected 1,000-person component', async ({ pag
   await page.getByRole('combobox').press('Enter');
   await expect(page.getByRole('heading', { name: 'Person 39 Branch 24' })).toBeVisible();
   await expect(page.locator('.camera-controls output')).toHaveText('130%');
+  await expect(page.getByRole('button', { name: 'Tree minimap' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('1000-connected-detail.png'), animations: 'disabled' });
 });

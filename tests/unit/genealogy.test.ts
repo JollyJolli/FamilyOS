@@ -3,7 +3,7 @@ import { issueText } from '../../src/i18n/records.ts';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { decodeGedcom, importGedcom } from '../../src/genealogy/import.ts';
-import { CARD_H, CARD_W, layoutTree } from '../../src/genealogy/layout.ts';
+import { CARD_H, CARD_W, GENERATION_STEP, layoutTree } from '../../src/genealogy/layout.ts';
 import { createSearch, relatives, indexFamilies } from '../../src/genealogy/relationships.ts';
 import { sample551, cycle } from '../fixtures/cases.ts';
 import { performanceGedcom } from '../fixtures/performance.mjs';
@@ -107,11 +107,63 @@ test('keeps 1,000 connected people in a single labeled region', () => {
   assert.equal(layout.groups.length, 1);
   assert.equal(layout.groups[0].count, 1000);
   assert.ok(layout.groups[0].generations > 10);
-  assert.ok(layout.groups[0].generationRows.length > layout.groups[0].generations);
-  assert.ok(layout.bounds.w / layout.bounds.h < 2);
+  assert.equal(layout.groups[0].generationRows.length, layout.groups[0].generations);
+  assert.equal(new Set([...layout.nodes.values()].map(node => node.y)).size, layout.groups[0].generations);
   assert.equal(layout.nodes.size, 1000);
   assert.equal(layout.cyclic, false);
 });
+
+test('keeps twelve cousins in one row, grouped beneath their respective parents', () => {
+  const parents = ['A', 'B', 'C', 'D'];
+  const children = (parent: string) => [1, 2, 3].map(index => parent + index);
+  const people = ['G', ...parents, ...parents.map(id => id + 'P'), ...parents.flatMap(children)];
+  const families = [
+    ['G', '', ...parents],
+    ...parents.map(id => [id, id + 'P', ...children(id)]),
+  ];
+  const layout = layoutTree(importGedcom(familyFixture(people, families)));
+  const node = (id: string) => layout.nodes.get('@' + id + '@')!;
+  const cousins = parents.flatMap(children).map(node);
+  assert.equal(layout.groups.length, 1);
+  assert.equal(layout.nodes.size, people.length);
+  assert.deepEqual(layout.groups[0].generationRows, [0, 1, 2]);
+  assert.equal(new Set(cousins.map(person => person.y)).size, 1);
+  const ordered = [...cousins].sort((a, b) => a.x - b.x);
+  for (const parent of parents) {
+    const siblings = children(parent).map(node);
+    const left = ordered.indexOf(siblings[0]);
+    assert.deepEqual(ordered.slice(left, left + 3), siblings);
+    assert.equal(siblings[0].y - node(parent).y, GENERATION_STEP);
+    assert.equal(node(parent + 'P').y, node(parent).y);
+    assert.ok(Math.abs(node(parent + 'P').x - node(parent).x) < CARD_W + 40);
+    const parentCenter = (node(parent).x + node(parent + 'P').x) / 2;
+    assert.ok(parentCenter >= siblings[0].x && parentCenter <= siblings[2].x);
+  }
+});
+
+test('aligns a founder with a later branch without shortening the deeper ancestry path', () => {
+  const layout = layoutTree(importGedcom(familyFixture(
+    ['G', 'A', 'B', 'C', 'F'], [['G', '', 'A'], ['A', '', 'B'], ['B', '', 'C'], ['F', '', 'C']],
+  )));
+  const y = (id: string) => layout.nodes.get('@' + id + '@')!.y;
+  assert.equal(layout.cyclic, false);
+  assert.equal(y('C') - y('G'), 3 * GENERATION_STEP);
+  assert.equal(y('F'), y('B'));
+  assert.equal(y('C') - y('F'), GENERATION_STEP);
+});
+
+function familyFixture(people: string[], families: string[][]) {
+  return [
+    '0 HEAD', '1 GEDC', '2 VERS 7.0',
+    ...people.flatMap(id => ['0 @' + id + '@ INDI', '1 NAME ' + id + ' /Fixture/']),
+    ...families.flatMap(([parent, partner, ...children], index) => [
+      '0 @F' + index + '@ FAM', '1 HUSB @' + parent + '@',
+      ...(partner ? ['1 WIFE @' + partner + '@'] : []),
+      ...children.map(child => '1 CHIL @' + child + '@'),
+    ]),
+    '0 TRLR',
+  ].join('\n');
+}
 
 test('places both partners beside a person with two recorded partnerships', () => {
   const raw = readFileSync(new URL('../../src/demo/harborwick.ged', import.meta.url), 'utf8');

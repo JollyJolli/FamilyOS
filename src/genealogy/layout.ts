@@ -119,7 +119,7 @@ export function layoutTree(data: Genealogy): TreeLayout {
     const queue = roots.filter(id => !incoming.get(id));
     const ranks = new Map<string, number>();
     const visited = new Set<string>();
-    const rows = new Map<number, string[]>();
+    const orderedBlocks: string[] = [];
     let cursor = 0;
     for (const seed of [undefined, ...roots]) {
       if (seed !== undefined) {
@@ -132,9 +132,7 @@ export function layoutTree(data: Genealogy): TreeLayout {
         if (visited.has(id)) continue;
         visited.add(id);
         const rank = ranks.get(id) ?? 0;
-        const row = rows.get(rank) ?? [];
-        row.push(id);
-        rows.set(rank, row);
+        orderedBlocks.push(id);
         for (const next of children.get(id) ?? []) {
           if (visited.has(next)) continue;
           ranks.set(next, Math.max(ranks.get(next) ?? 0, rank + 1));
@@ -144,60 +142,73 @@ export function layoutTree(data: Genealogy): TreeLayout {
         }
       }
     }
-    const rowWidths = new Map<number, number>();
-    let width = 0, widestBlock = 0;
-    for (const [rank, row] of rows) {
-      const size = row.reduce((sum, id) => sum + blockWidth(id) + COLUMN - CARD_W, 0) - (COLUMN - CARD_W);
-      rowWidths.set(rank, size);
-      width = Math.max(width, size);
-      for (const id of row) widestBlock = Math.max(widestBlock, blockWidth(id));
+    // Longest paths keep each recorded child below every known parent.
+    // Founders with no recorded predecessors can sit immediately above their earliest child.
+    for (const id of orderedBlocks) {
+      const targets = children.get(id);
+      if (predecessors.has(id) || !targets?.size) continue;
+      let firstChild = Infinity;
+      for (const child of targets) firstChild = Math.min(firstChild, ranks.get(child) ?? 0);
+      ranks.set(id, Math.max(0, firstChild - 1));
     }
+    const rows = new Map<number, string[]>();
+    for (const id of orderedBlocks) {
+      const rank = ranks.get(id) ?? 0;
+      const row = rows.get(rank) ?? [];
+      row.push(id);
+      rows.set(rank, row);
+    }
+    const gap = COLUMN - CARD_W;
+    const rowWidths = new Map([...rows].map(([rank, row]) => [
+      rank, row.reduce((sum, id) => sum + blockWidth(id) + gap, -gap),
+    ]));
+    const width = [...rowWidths.values()].reduce((max, size) => Math.max(max, size), 0);
     const centers = new Map<string, number>();
     const order = [...rows].sort(([a], [b]) => a - b);
+    const reverse = [...order].reverse();
+    function score(id: string, neighbors: Map<string, Set<string>>) {
+      const known = [...(neighbors.get(id) ?? [])].map(prior => centers.get(prior)).filter(value => value !== undefined);
+      return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length
+        : centers.get(id) ?? PADDING + width / 2;
+    }
     function place(byRank: typeof order, neighbors: Map<string, Set<string>>) {
       for (const [rank, row] of byRank) {
-        const scores = new Map(row.map(id => {
-          const known = [...(neighbors.get(id) ?? [])].map(prior => centers.get(prior)).filter(value => value !== undefined);
-          return [id, known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : centers.get(id) ?? width / 2];
-        }));
+        const scores = new Map(row.map(id => [id, score(id, neighbors)]));
         row.sort((a, b) => scores.get(a)! - scores.get(b)!);
         let x = PADDING + (width - rowWidths.get(rank)!) / 2;
         for (const id of row) {
           centers.set(id, x + blockWidth(id) / 2);
-          x += blockWidth(id) + COLUMN - CARD_W;
+          x += blockWidth(id) + gap;
         }
       }
     }
     place(order, predecessors);
-    place([...order].reverse(), children);
+    place(reverse, children);
     place(order, predecessors);
 
-    // Keep wide generations in successive lanes instead of a single thin strip.
-    // Partner blocks stay intact, and every lane retains its logical generation.
-    const widthLimit = Math.max(widestBlock, Math.max(8, Math.ceil(Math.sqrt(members.length) * .8)) * COLUMN);
-    const lanes: { rank: number; row: string[]; width: number }[] = [];
-    let actualWidth = 0;
-    for (const [rank, row] of order) {
-      let lane = { rank, row: [] as string[], width: 0 };
-      lanes.push(lane);
-      for (const id of row) {
-        const gap = lane.row.length ? COLUMN - CARD_W : 0;
-        if (gap && lane.width + gap + blockWidth(id) > widthLimit) {
-          lane = { rank, row: [], width: 0 };
-          lanes.push(lane);
+    // Use the extra space in narrower rows to align relatives while retaining
+    // the crossing-reducing order and reserving room for remaining blocks.
+    function align(byRank: typeof order, neighbors: Map<string, Set<string>>) {
+      for (const [rank, row] of byRank) {
+        let left = PADDING;
+        let right = PADDING + width - rowWidths.get(rank)!;
+        for (const id of row) {
+          const size = blockWidth(id);
+          const x = Math.max(left, Math.min(right, score(id, neighbors) - size / 2));
+          centers.set(id, x + size / 2);
+          left = x + size + gap;
+          right += size + gap;
         }
-        lane.width += (lane.row.length ? COLUMN - CARD_W : 0) + blockWidth(id);
-        lane.row.push(id);
-        actualWidth = Math.max(actualWidth, lane.width);
       }
     }
-    for (const [index, lane] of lanes.entries()) {
-      let x = PADDING + (actualWidth - lane.width) / 2;
-      for (const block of lane.row) {
-        blocks.get(block)!.forEach((person, i) => positions.set(person, {
-          x: x + i * PARTNER_COLUMN, y: GROUP_HEADER + index * GENERATION_STEP,
+    align(order, predecessors);
+    align(reverse, children);
+    for (const [rank, row] of order) {
+      for (const id of row) {
+        const x = centers.get(id)! - blockWidth(id) / 2;
+        blocks.get(id)!.forEach((person, i) => positions.set(person, {
+          x: x + i * PARTNER_COLUMN, y: GROUP_HEADER + rank * GENERATION_STEP,
         }));
-        x += blockWidth(block) + COLUMN - CARD_W;
       }
     }
     const surnames = new Map<string, number>();
@@ -207,8 +218,9 @@ export function layoutTree(data: Genealogy): TreeLayout {
     }
     let name = '', most = 0;
     for (const [surname, count] of surnames) if (count > most) { name = surname; most = count; }
-    return { members, surname: name, generations: order.at(-1)![0] + 1, generationRows: lanes.map(lane => lane.rank),
-      w: actualWidth + PADDING * 2, h: (lanes.length - 1) * GENERATION_STEP + CARD_H + GROUP_HEADER + PADDING / 2 };
+    const generations = order.at(-1)![0] + 1;
+    return { members, surname: name, generations, generationRows: Array.from({ length: generations }, (_, rank) => rank),
+      w: width + PADDING * 2, h: (generations - 1) * GENERATION_STEP + CARD_H + GROUP_HEADER + PADDING / 2 };
   }).sort((a, b) => b.h - a.h || b.w - a.w);
 
   const area = boxes.reduce((sum, box) => sum + (box.w + GAP) * (box.h + GAP), 0);
